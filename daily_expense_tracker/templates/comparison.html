@@ -1,0 +1,225 @@
+{% extends 'layout.html' %}
+
+{% block title %}{{ comp.mode|capitalize }} Expense Comparison{% endblock %}
+{% block page_title %}Weekly, Monthly & Yearly Comparison{% endblock %}
+{% block page_subtitle %}Compare any two weeks, months, or years across income, expenses, savings improvement, and category spending{% endblock %}
+
+{% block topbar_actions %}
+<div style="display: flex; gap: 8px;">
+    <a href="{{ url_for('comparison', mode='weekly') }}" class="btn {% if comp.mode == 'weekly' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        <i class="fa-solid fa-calendar-week"></i> Weekly
+    </a>
+    <a href="{{ url_for('comparison', mode='monthly') }}" class="btn {% if comp.mode == 'monthly' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        <i class="fa-solid fa-calendar-days"></i> Monthly
+    </a>
+    <a href="{{ url_for('comparison', mode='yearly') }}" class="btn {% if comp.mode == 'yearly' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        <i class="fa-solid fa-calendar"></i> Yearly
+    </a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/analytics_showcase.jpg') }}" alt="Period Comparison Analytics">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-code-compare" style="color: var(--gold-amber);"></i> Side-by-Side Period Comparison Guide</h3>
+        <p>Benchmark any two weeks, months, or years to spot lifestyle creep early. Negative expense difference and positive savings shift indicate healthier spending discipline in Period B.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-calendar-week"></i> Weekly / Monthly / Yearly</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-chart-column"></i> Category Delta Breakdown</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-piggy-bank"></i> Net Savings Rate Shift</span>
+        </div>
+    </div>
+</div>
+
+<div class="filters-toolbar" style="margin-bottom: 24px;">
+    <form method="GET" action="{{ url_for('comparison') }}" class="filters-form">
+        <input type="hidden" name="mode" value="{{ comp.mode }}">
+
+        {% if comp.mode == 'weekly' %}
+        <div class="filter-item">
+            <label class="form-label">Baseline Week (Period A)</label>
+            <input type="week" name="period_a" value="{{ comp.period_a }}" class="form-control" required>
+        </div>
+        <div class="filter-item">
+            <label class="form-label">Comparison Week (Period B)</label>
+            <input type="week" name="period_b" value="{{ comp.period_b }}" class="form-control" required>
+        </div>
+        {% elif comp.mode == 'yearly' %}
+        <div class="filter-item">
+            <label class="form-label">Baseline Year (Period A)</label>
+            <select name="period_a" class="form-select" required>
+                {% for y in available_years %}
+                    <option value="{{ y }}" {% if comp.period_a == y|string %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-item">
+            <label class="form-label">Comparison Year (Period B)</label>
+            <select name="period_b" class="form-select" required>
+                {% for y in available_years %}
+                    <option value="{{ y }}" {% if comp.period_b == y|string %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% else %}
+        <div class="filter-item">
+            <label class="form-label">Baseline Month (Period A)</label>
+            <input type="month" name="period_a" value="{{ comp.period_a }}" class="form-control" required>
+        </div>
+        <div class="filter-item">
+            <label class="form-label">Comparison Month (Period B)</label>
+            <input type="month" name="period_b" value="{{ comp.period_b }}" class="form-control" required>
+        </div>
+        {% endif %}
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-gold">
+                <i class="fa-solid fa-code-compare"></i> Compare {{ comp.mode|capitalize }}
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">{{ comp.label_a }}</span>
+            <div class="stat-icon danger"><i class="fa-solid fa-calendar-minus"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(comp.stats_a.expense) }}</div>
+        <div class="stat-sub">Income: {{ currency }}{{ "%.2f"|format(comp.stats_a.income) }} ({{ comp.stats_a.count }} tx)</div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">{{ comp.label_b }}</span>
+            <div class="stat-icon warning"><i class="fa-solid fa-calendar-check"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(comp.stats_b.expense) }}</div>
+        <div class="stat-sub">Income: {{ currency }}{{ "%.2f"|format(comp.stats_b.income) }} ({{ comp.stats_b.count }} tx)</div>
+    </div>
+
+    <div class="card card-stat {% if comp.expense_change_pct <= 0 %}success{% else %}danger{% endif %}">
+        <div class="stat-header">
+            <span class="stat-label">Expense Change</span>
+            <div class="stat-icon {% if comp.expense_change_pct <= 0 %}success{% else %}danger{% endif %}">
+                <i class="fa-solid fa-percent"></i>
+            </div>
+        </div>
+        <div class="stat-value" style="color: {% if comp.expense_change_pct <= 0 %}var(--emerald){% else %}var(--ruby){% endif %};">
+            {{ "%+.1f"|format(comp.expense_change_pct) }}%
+        </div>
+        <div class="stat-sub">
+            {{ "%+.2f"|format(comp.expense_diff) }} ({{ 'Lower spending' if comp.expense_diff <= 0 else 'Higher spending' }})
+        </div>
+    </div>
+
+    <div class="card card-stat {% if comp.savings_diff >= 0 %}success{% else %}danger{% endif %}">
+        <div class="stat-header">
+            <span class="stat-label">Savings Improvement</span>
+            <div class="stat-icon {% if comp.savings_diff >= 0 %}success{% else %}danger{% endif %}">
+                <i class="fa-solid fa-piggy-bank"></i>
+            </div>
+        </div>
+        <div class="stat-value" style="color: {% if comp.savings_diff >= 0 %}var(--emerald){% else %}var(--ruby){% endif %};">
+            {{ "%+.2f"|format(comp.savings_diff) }}
+        </div>
+        <div class="stat-sub">
+            Savings rate shift: <strong>{{ "%+.1f"|format(comp.savings_rate_diff) }} pts</strong>
+        </div>
+    </div>
+</div>
+
+<div class="charts-grid" style="grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));">
+    <div class="chart-card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-chart-column" style="color: var(--gold-amber);"></i>
+                Category-Wise Comparison ({{ comp.mode|capitalize }})
+            </h3>
+            <span class="badge badge-gold">Categories</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="monthlyComparisonChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-scale-balanced" style="color: var(--gold-amber);"></i>
+                Income vs Expense vs Net Savings
+            </h3>
+            <span class="badge badge-category">Summary</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="periodSummaryChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-table-columns" style="color: var(--gold-amber);"></i>
+                Category Breakdown: {{ comp.label_a }} vs {{ comp.label_b }}
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">
+                {{ comp.start_a }}..{{ comp.end_a }} vs {{ comp.start_b }}..{{ comp.end_b }}
+            </p>
+        </div>
+        <span class="badge badge-category">{{ comp.categories|length }} Categories</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th style="text-align: right;">{{ comp.label_a }}</th>
+                    <th style="text-align: right;">{{ comp.label_b }}</th>
+                    <th style="text-align: right;">Difference</th>
+                    <th style="text-align: right;">% Change</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if comp.categories %}
+                    {% for c in comp.categories %}
+                    <tr>
+                        <td><span class="badge badge-category">{{ c.category }}</span></td>
+                        <td style="text-align: right;">{{ currency }}{{ "%.2f"|format(c.amount_a) }}</td>
+                        <td style="text-align: right; font-weight: 700;">{{ currency }}{{ "%.2f"|format(c.amount_b) }}</td>
+                        <td style="text-align: right; font-weight: 600; color: {% if c.diff <= 0 %}var(--emerald){% else %}var(--ruby){% endif %};">
+                            {{ "%+.2f"|format(c.diff) }}
+                        </td>
+                        <td style="text-align: right;">
+                            <span class="badge {% if c.pct_change <= 0 %}badge-income{% else %}badge-expense{% endif %}">
+                                {{ "%+.1f"|format(c.pct_change) }}%
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 36px; color: var(--text-muted);">
+                            No expense records found in either selected {{ comp.mode }} period.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    initMonthlyComparisonChart('monthlyComparisonChart', '{{ comp.period_a }}', '{{ comp.period_b }}', '{{ comp.mode }}', 'periodSummaryChart');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends 'layout.html' %}
+
+{% block title %}My Categories{% endblock %}
+{% block page_title %}My Categories{% endblock %}
+{% block page_subtitle %}Add your own income and expense categories. They appear in every category list.{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/expense_art.svg') }}" alt="Custom Categories Illustration">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-tags" style="color: var(--gold-amber);"></i> Organize Clean Spending &amp; Income Buckets</h3>
+        <p>Create custom categories like <strong>Gym</strong>, <strong>Rent</strong>, <strong>Travel</strong>, or <strong>Dividends</strong>. Custom tags appear automatically in income, expense, budget, and report dropdowns.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-layer-group"></i> Syncs Across All Forms</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-chart-pie"></i> Improves Chart Clarity</span>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <h3 class="card-title" style="margin-bottom: 14px;">
+        <i class="fa-solid fa-plus" style="color: var(--gold-amber);"></i> Add New Category
+    </h3>
+    <form method="POST" action="{{ url_for('add_category') }}" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group" style="margin: 0; flex: 2; min-width: 200px;">
+            <label class="form-label">Category Name</label>
+            <input type="text" name="name" class="form-control" maxlength="40" placeholder="e.g. Gym, Pets, Gifts" required>
+        </div>
+        <div class="form-group" style="margin: 0; flex: 1; min-width: 150px;">
+            <label class="form-label">Type</label>
+            <select name="type" class="form-select" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-gold">
+            <i class="fa-solid fa-plus"></i> Add Category
+        </button>
+    </form>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+    {% for label, icon, defaults, custom in [
+        ('Expense Categories', 'fa-arrow-trend-down', default_expense, custom_expense),
+        ('Income Categories', 'fa-arrow-trend-up', default_income, custom_income)
+    ] %}
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom: 14px;">
+            <i class="fa-solid {{ icon }}" style="color: var(--gold-amber);"></i> {{ label }}
+        </h3>
+
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">BUILT-IN</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
+            {% for name in defaults %}
+                <span class="badge">{{ name }}</span>
+            {% endfor %}
+        </div>
+
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">YOUR CUSTOM CATEGORIES</p>
+        {% if custom %}
+            {% for c in custom %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-subtle);">
+                <span style="font-weight: 600;">{{ c.name }}</span>
+                <form method="POST" action="{{ url_for('delete_category', id=c.id) }}" style="margin: 0;" onsubmit="return confirm('Remove category {{ c.name }}?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-secondary btn-sm" title="Remove">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="font-size: 13px; color: var(--text-muted);">None yet. Add one above.</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

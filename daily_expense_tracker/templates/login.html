@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ current_theme or 'aurum' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Sign In - Daily Expense Tracker Pro</title>
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='images/brand_logo.jpg') }}">
+
+    <script>
+        (function() {
+            try {
+                var saved = localStorage.getItem('det_theme');
+                if (saved) document.documentElement.setAttribute('data-theme', saved);
+            } catch (e) {}
+        })();
+    </script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="auth-page">
+
+<div class="auth-topbar-float">
+    <a href="{{ url_for('home') }}" class="btn btn-secondary btn-sm" style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.22); color: #fff;">
+        <i class="fa-solid fa-house"></i> Home
+    </a>
+    <div class="theme-wrapper" id="authThemeWrapper">
+        <button type="button" class="btn btn-secondary btn-sm theme-trigger-btn" id="authThemeToggleBtn"
+                style="background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.22); color: #fff;">
+            <span class="theme-dot-mini"></span>
+            <i class="fa-solid fa-palette" style="color: var(--gold-400);"></i>
+            <span>Theme</span>
+        </button>
+        <div class="theme-dropdown" id="authThemeDropdown">
+            <div class="theme-dropdown-header">
+                <span><i class="fa-solid fa-swatchbook" style="color: var(--gold-400); margin-right: 6px;"></i>Select App Theme</span>
+                <span style="font-size: 11px; opacity: 0.8;">{{ available_themes|length }} Themes</span>
+            </div>
+            <div class="theme-dropdown-list">
+                {% for t in available_themes %}
+                <button type="button" class="theme-option-btn {% if current_theme == t.id %}active{% endif %}" data-theme-id="{{ t.id }}">
+                    <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                        <i class="fa-solid {{ t.icon }}" style="width: 16px; text-align: center; color: var(--gold-amber);"></i>
+                        <div style="min-width: 0;">
+                            <div style="font-weight: 700; font-size: 12.5px; line-height: 1.2;">{{ t.name }}</div>
+                            <div style="font-size: 11px; color: var(--text-muted);">{{ t.subtitle }}</div>
+                        </div>
+                    </div>
+                    <div class="theme-swatches">
+                        {% for sw in t.swatches %}
+                        <span class="theme-swatch" style="background: {{ sw }};"></span>
+                        {% endfor %}
+                    </div>
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="auth-shell">
+    <div class="auth-visual-pane">
+        <div>
+            <span class="hero-badge-pill" style="margin-bottom: 14px;">
+                <i class="fa-solid fa-shield-halved"></i> Welcome Back
+            </span>
+            <h2 style="font-family: 'Outfit', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.2; color: #fff;">
+                Track Every Rupee.<br>Grow Every Goal.
+            </h2>
+            <p style="font-size: 13.5px; color: rgba(255,255,255,0.78); margin-top: 10px; line-height: 1.6;">
+                Access your multi-bank wallets, live notifications, monthly predictions, and AI financial assistant in seconds.
+            </p>
+        </div>
+
+        <div class="auth-visual-img">
+            <img src="{{ url_for('static', filename='images/hero_tracker.jpg') }}" alt="Daily Expense Tracker Dashboard Preview">
+        </div>
+
+        <div class="auth-visual-badges">
+            <span><i class="fa-solid fa-building-columns" style="color: var(--gold-300);"></i> Bank &amp; UPI</span>
+            <span><i class="fa-solid fa-chart-pie" style="color: #34d399;"></i> Visual Reports</span>
+            <span><i class="fa-solid fa-robot" style="color: #93c5fd;"></i> AI Copilot</span>
+            <span><i class="fa-solid fa-palette" style="color: #f9a8d4;"></i> 6 Themes</span>
+        </div>
+    </div>
+
+    <div class="auth-card">
+        <div class="auth-brand" style="margin-bottom: 22px;">
+            <div class="auth-crest">
+                <img src="{{ url_for('static', filename='images/brand_logo.jpg') }}" alt="Daily Expense Tracker Logo">
+            </div>
+            <h2>DAILY EXPENSE TRACKER</h2>
+            <p>Sign in to your financial management system</p>
+        </div>
+
+        <div class="alerts-container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            <div class="alert-content">
+                                <span>{{ message }}</span>
+                            </div>
+                            <button type="button" class="alert-close">&times;</button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <form method="POST" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label" for="login_identifier">Username or Email Address</label>
+                <input type="text" id="login_identifier" name="login_identifier" class="form-control" placeholder="e.g. demo or demo@expensetracker.com" required autofocus>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                <div class="pw-field-wrap">
+                    <input type="password" id="password" name="password" class="form-control" placeholder="••••••••" required>
+                    <button type="button" class="pw-toggle-btn" data-target="password" aria-label="Show or hide password">
+                        <i class="fa-regular fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div style="text-align: right; margin-top: -8px; margin-bottom: 6px;">
+                <a href="{{ url_for('forgot_password') }}" style="font-size: 13px; font-weight: 600;">Forgot / Reset password?</a>
+            </div>
+
+            <button type="submit" class="btn btn-gold" style="width: 100%; padding: 12px; margin-top: 10px;">
+                <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In to Dashboard
+            </button>
+        </form>
+
+        <div class="demo-credentials-box">
+            <strong>Quick Access (Demo &amp; Evaluator Roles):</strong><br>
+            <div style="margin-top: 6px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <span>User: <code>demo</code> / <code>password123</code></span>
+                <span>Admin: <code>admin</code> / <code>admin123</code></span>
+            </div>
+            <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <a href="{{ url_for('demo_login') }}" class="btn btn-secondary btn-sm" style="flex: 1;">1-Click User Demo</a>
+                <a href="{{ url_for('admin_demo_login') }}" class="btn btn-gold btn-sm" style="flex: 1;">1-Click Admin Panel</a>
+            </div>
+        </div>
+
+        <div class="auth-footer-text">
+            Don't have an account yet? <a href="{{ url_for('register') }}" style="font-weight: 600;">Create Account</a> | <a href="{{ url_for('home') }}">Back to Home</a>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/validation.js') }}"></script>
+</body>
+</html>

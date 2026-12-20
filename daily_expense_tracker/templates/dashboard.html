@@ -1,0 +1,601 @@
+﻿{% extends 'layout.html' %}
+{% from '_bank_macros.html' import bank_logo %}
+
+{% block title %}Executive Financial Dashboard{% endblock %}
+{% block page_title %}Executive Financial Overview{% endblock %}
+{% block page_subtitle %}Personal wealth and daily cashflow analytics for {{ month_name }}{% endblock %}
+
+{% block topbar_actions %}
+<div style="display: flex; gap: 10px;">
+    <button class="btn btn-secondary btn-sm" onclick="openModal('addIncomeModal')">
+        <i class="fa-solid fa-plus" style="color: var(--emerald);"></i> Add Income
+    </button>
+    <button class="btn btn-gold btn-sm" onclick="openModal('addExpenseModal')">
+        <i class="fa-solid fa-plus"></i> Add Expense
+    </button>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="luxury-banner">
+    <div style="display: flex; align-items: center; gap: 22px; flex: 1; min-width: 0;">
+        <div class="dash-banner-art">
+            <img src="{{ url_for('static', filename='images/hero_tracker.jpg') }}" alt="Executive Wealth Overview">
+        </div>
+        <div class="banner-content">
+            <h3>Welcome back, {{ current_user.full_name }}!</h3>
+            <p>
+                {% if monthly_budget > 0 %}
+                    You have utilized <strong>{{ budget_spent_pct }}%</strong> of your total <strong>{{ currency }}{{ "%.2f"|format(monthly_budget) }}</strong> allocated budget for {{ month_name }}.
+                    {% if budget_spent_pct > 100 %}
+                        <span style="color: #fca5a5; font-weight: bold;">(Warning: Monthly budget limit exceeded!)</span>
+                    {% elif budget_spent_pct >= 80 %}
+                        <span style="color: #fde68a;">(Notice: Approaching budget ceiling)</span>
+                    {% else %}
+                        <span>Your spending remains in a healthy range.</span>
+                    {% endif %}
+                {% else %}
+                    No budget allocation has been set for {{ month_name }} yet. Set a budget to track your target expenditures.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="banner-actions">
+        <a href="{{ url_for('export_executive_report_pdf') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-file-pdf"></i> Executive PDF
+        </a>
+        <a href="{{ url_for('budget') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-sliders"></i> Manage Budgets
+        </a>
+        <a href="{{ url_for('reports') }}" class="btn btn-gold btn-sm">
+            <i class="fa-solid fa-chart-column"></i> Full Analytics
+        </a>
+    </div>
+</div>
+
+<!-- After-Login Visual Quick-Access Feature Strip -->
+<div class="dash-visual-strip">
+    <a href="{{ url_for('predictions') }}" class="dash-feature-pic-card">
+        <div class="dash-feature-pic-thumb">
+            <img src="{{ url_for('static', filename='images/analytics_showcase.jpg') }}" alt="Spending Forecast">
+        </div>
+        <div style="min-width: 0;">
+            <span class="badge badge-gold" style="font-size: 10px; padding: 2px 8px; margin-bottom: 5px;">Smart Forecast</span>
+            <div style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; color: var(--text-headline);">Expense Predictions</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Next month est: <strong>{{ currency }}{{ "%.0f"|format(predictions.predicted_next_expense) }}</strong></div>
+        </div>
+    </a>
+
+    <a href="{{ url_for('assistant') }}" class="dash-feature-pic-card">
+        <div class="dash-feature-pic-thumb">
+            <img src="{{ url_for('static', filename='images/wallets_showcase.jpg') }}" alt="AI Financial Copilot">
+        </div>
+        <div style="min-width: 0;">
+            <span class="badge badge-income" style="font-size: 10px; padding: 2px 8px; margin-bottom: 5px;">AI Copilot</span>
+            <div style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; color: var(--text-headline);">AI Financial Assistant</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Ask spending &amp; saving questions</div>
+        </div>
+    </a>
+
+    <a href="{{ url_for('financial_calendar') }}" class="dash-feature-pic-card">
+        <div class="dash-feature-pic-thumb">
+            <img src="{{ url_for('static', filename='images/hero_tracker.jpg') }}" alt="Financial Calendar">
+        </div>
+        <div style="min-width: 0;">
+            <span class="badge badge-category" style="font-size: 10px; padding: 2px 8px; margin-bottom: 5px;">Schedule</span>
+            <div style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; color: var(--text-headline);">Financial Calendar</div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">View daily spend &amp; due bills</div>
+        </div>
+    </a>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat success">
+        <div class="stat-header">
+            <span class="stat-label">Total Income</span>
+            <div class="stat-icon success">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_income) }}</div>
+        <div class="stat-sub">
+            <i class="fa-solid fa-calendar-day"></i> This Month: <strong>{{ currency }}{{ "%.2f"|format(monthly_income) }}</strong>
+        </div>
+    </div>
+
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">Total Expenses</span>
+            <div class="stat-icon danger">
+                <i class="fa-solid fa-arrow-trend-down"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_expenses) }}</div>
+        <div class="stat-sub">
+            <i class="fa-solid fa-calendar-day"></i> This Month: <strong>{{ currency }}{{ "%.2f"|format(monthly_expenses) }}</strong>
+        </div>
+    </div>
+
+    <div class="card card-stat {% if current_balance >= 0 %}primary{% else %}danger{% endif %}">
+        <div class="stat-header">
+            <span class="stat-label">Net Balance</span>
+            <div class="stat-icon primary">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+        </div>
+        <div class="stat-value" style="color: {% if current_balance >= 0 %}var(--text-headline){% else %}var(--ruby){% endif %};">
+            {{ currency }}{{ "%.2f"|format(current_balance) }}
+        </div>
+        <div class="stat-sub">
+            <span>Overall Available Liquidity</span>
+        </div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">Monthly Budget</span>
+            <div class="stat-icon warning">
+                <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(monthly_budget) }}</div>
+        <div class="stat-sub">
+            <span>Spent: <strong>{{ budget_spent_pct }}%</strong></span>
+        </div>
+        <div class="progress-bar-container" style="margin-top: 8px; margin-bottom: 0;">
+            <div class="progress-bar-fill {% if budget_spent_pct > 100 %}progress-danger{% elif budget_spent_pct >= 80 %}progress-warning{% else %}progress-safe{% endif %}"
+                 style="width: {{ 100 if budget_spent_pct > 100 else budget_spent_pct }}%;">
+            </div>
+        </div>
+    </div>
+
+    <div class="card card-stat info">
+        <div class="stat-header">
+            <span class="stat-label">Active Savings</span>
+            <div class="stat-icon info">
+                <i class="fa-solid fa-piggy-bank"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_savings) }}</div>
+        <div class="stat-sub">
+            <a href="{{ url_for('savings') }}" style="color: var(--sapphire); font-weight: 600;">View Goals &rarr;</a>
+        </div>
+    </div>
+
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Predicted Next Month</span>
+            <div class="stat-icon primary">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(predictions.predicted_next_expense) }}</div>
+        <div class="stat-sub">
+            <a href="{{ url_for('predictions') }}" style="color: var(--gold-amber); font-weight: 600;">Forecast & Insights &rarr;</a>
+        </div>
+    </div>
+</div>
+
+<!-- Account Balance Cards -->
+<div class="table-header-bar" style="background: none; border: none; padding: 0 0 12px 0;">
+    <div>
+        <h3 class="card-title">
+            <i class="fa-solid fa-building-columns" style="color: var(--gold-amber);"></i>
+            Account & Wallet Balances
+        </h3>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Live balances across Cash, Bank, UPI & Digital Wallets (transfers excluded from income/expense)</p>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="{{ url_for('comparison', mode='weekly') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-calendar-week"></i> Weekly
+        </a>
+        <a href="{{ url_for('comparison', mode='monthly') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-code-compare"></i> Monthly ({{ comparison.expense_change_pct|abs }}% {{ 'up' if comparison.expense_change_pct >= 0 else 'down' }})
+        </a>
+        <a href="{{ url_for('comparison', mode='yearly') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-calendar"></i> Yearly
+        </a>
+        <a href="{{ url_for('accounts') }}" class="btn btn-gold btn-sm">
+            <i class="fa-solid fa-right-left"></i> Manage & Transfer
+        </a>
+    </div>
+</div>
+
+<div class="dashboard-grid" style="margin-bottom: 24px;">
+    {% for acc in accounts %}
+    <div class="card card-stat {% if acc.balance >= 0 %}primary{% else %}danger{% endif %}" style="padding: 16px 20px;">
+        <div class="bank-card-header" style="margin-bottom: 10px;">
+            {{ bank_logo(acc.bank_code, acc.name, acc.institution, acc.account_type, 'md') }}
+            <div style="min-width: 0; flex: 1;">
+                <div style="font-weight: 700; font-size: 14px; color: var(--text-headline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ acc.name }}</div>
+                <div style="font-size: 11.5px; color: var(--text-muted);">
+                    {{ acc.institution or acc.brand.name }}
+                    {% if acc.account_last4 %} &middot; <span class="acct-digits">&bull;&bull;&bull;&bull; {{ acc.account_last4 }}</span>{% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="stat-value" style="font-size: 20px; color: {% if acc.balance >= 0 %}var(--text-headline){% else %}var(--ruby){% endif %};">
+            {{ currency }}{{ "%.2f"|format(acc.balance) }}
+        </div>
+        <div class="stat-sub" style="font-size: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <span>+{{ currency }}{{ "%.0f"|format(acc.total_income) }} in &middot; -{{ currency }}{{ "%.0f"|format(acc.total_expense) }} out</span>
+            <span class="badge badge-category" style="font-size: 10px; padding: 2px 7px;">{{ acc.account_type }}</span>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Financial Health Score Card -->
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
+        <div style="display: flex; align-items: center; gap: 18px;">
+            <div class="health-score-badge" style="background: {{ health.color }};">
+                <span style="font-size: 26px; font-weight: 800; line-height: 1;">{{ health.score }}</span>
+                <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; opacity: 0.9;">/ 100 ({{ health.grade }})</span>
+            </div>
+            <div>
+                <h3 class="card-title" style="margin-bottom: 3px;">
+                    <i class="fa-solid fa-heart-pulse" style="color: {{ health.color }};"></i>
+                    Personal Financial Health Score: {{ health.label }}
+                </h3>
+                <p style="font-size: 12.5px; color: var(--text-muted);">Calculated transparently from your savings rate, budget discipline, liquidity reserve, and goal progress.</p>
+            </div>
+        </div>
+        <a href="{{ url_for('export_executive_report_pdf') }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-file-pdf" style="color: var(--ruby);"></i> Download Executive Statement PDF
+        </a>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 16px;">
+        {% for p in health.pillars %}
+        <div style="background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 12px; padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700;">
+                <span>{{ p.name }}</span>
+                <span>{{ p.points }} / {{ p.max }}</span>
+            </div>
+            <div class="progress-bar-container" style="height: 6px; margin: 7px 0;">
+                <div class="progress-bar-fill progress-gold" style="width: {{ (p.points / p.max * 100)|round(1) }}%;"></div>
+            </div>
+            <div style="font-size: 11.5px; color: var(--text-muted);">{{ p.note }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Upcoming Payments & Smart Financial Insights -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 22px; margin-bottom: 24px;">
+    <div class="card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-calendar-check" style="color: var(--gold-amber);"></i>
+                Upcoming Payments
+            </h3>
+            <a href="{{ url_for('financial_calendar') }}" class="btn btn-secondary btn-sm">Calendar &rarr;</a>
+        </div>
+        {% if upcoming_recurring %}
+            {% for r in upcoming_recurring %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-subtle);">
+                <div>
+                    <div style="font-weight: 600; color: var(--text-headline);">{{ r.title }}</div>
+                    <div style="font-size: 12px; color: var(--text-muted);">
+                        Due {{ r.next_due_date }} &middot; {{ r.frequency|capitalize }} &middot; {{ r.account_name or 'Default' }}
+                    </div>
+                </div>
+                <span class="{% if r.type == 'income' %}amount-income{% else %}amount-expense{% endif %}" style="font-size: 14px;">
+                    {% if r.type == 'income' %}+{% else %}-{% endif %}{{ currency }}{{ "%.2f"|format(r.amount) }}
+                </span>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 10px;">No upcoming recurring bills. Add one on Recurring Payments.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-lightbulb" style="color: var(--gold-amber);"></i>
+                Financial Insights & Alerts
+            </h3>
+            <a href="{{ url_for('assistant') }}" class="btn btn-secondary btn-sm">Ask AI &rarr;</a>
+        </div>
+        {% if predictions.insights %}
+            {% for ins in predictions.insights[:4] %}
+            <div style="padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; border-left: 4px solid {% if ins.severity == 'danger' %}var(--ruby){% elif ins.severity == 'warning' %}var(--amber){% elif ins.severity == 'success' %}var(--emerald){% else %}var(--sapphire){% endif %}; background: var(--bg-subtle);">
+                <div style="font-weight: 700; font-size: 13px; color: var(--text-headline);">{{ ins.title }}</div>
+                <div style="font-size: 12.5px; color: var(--text-body); margin-top: 2px;">{{ ins.message }}</div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 10px;">Record transactions to unlock personalized spending insights and anomaly alerts.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Monthly Cashflow Pace & 50/30/20 Snapshot -->
+{% set m_net = monthly_income - monthly_expenses %}
+{% set m_ratio = ((monthly_expenses / monthly_income * 100)|round(1)) if monthly_income > 0 else (100 if monthly_expenses > 0 else 0) %}
+{% set m_save_rate = (((m_net / monthly_income) * 100)|round(1)) if monthly_income > 0 else 0 %}
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-header-flex" style="margin-bottom: 14px; padding-bottom: 12px;">
+        <h3 class="card-title">
+            <i class="fa-solid fa-gauge-high" style="color: var(--gold-amber);"></i>
+            {{ month_name }} Cashflow Pace &amp; Retention Ratio
+        </h3>
+        <span class="badge {% if m_save_rate >= 20 %}badge-income{% elif m_save_rate >= 0 %}badge-gold{% else %}badge-expense{% endif %}">
+            Savings Rate: {{ m_save_rate }}%
+        </span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 14px;">
+        <div style="padding: 12px 14px; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card);">
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Monthly Inflow</div>
+            <div style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: var(--emerald);">{{ currency }}{{ "%.2f"|format(monthly_income) }}</div>
+        </div>
+        <div style="padding: 12px 14px; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card);">
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Monthly Outflow</div>
+            <div style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: var(--ruby);">{{ currency }}{{ "%.2f"|format(monthly_expenses) }}</div>
+        </div>
+        <div style="padding: 12px 14px; border-radius: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card);">
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Monthly Net Retained</div>
+            <div style="font-family: 'Outfit', sans-serif; font-size: 20px; font-weight: 800; color: {% if m_net >= 0 %}var(--text-headline){% else %}var(--ruby){% endif %};">
+                {% if m_net >= 0 %}+{% endif %}{{ currency }}{{ "%.2f"|format(m_net) }}
+            </div>
+        </div>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+        <span>Expense-to-Income Utilization</span>
+        <strong>{{ m_ratio }}% used</strong>
+    </div>
+    <div class="progress-bar-container" style="margin: 0;">
+        <div class="progress-bar-fill {% if m_ratio > 95 %}progress-danger{% elif m_ratio >= 75 %}progress-warning{% else %}progress-safe{% endif %}"
+             style="width: {{ 100 if m_ratio > 100 else (0 if m_ratio < 0 else m_ratio) }}%;"></div>
+    </div>
+</div>
+
+<div class="charts-grid">
+    <div class="chart-card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-chart-column" style="color: var(--gold-amber);"></i>
+                Cashflow Trend: Income vs Expenses (Last 6 Months)
+            </h3>
+            <span class="badge badge-gold">Interactive Chart</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="incomeVsExpenseChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-chart-pie" style="color: var(--gold-amber);"></i>
+                Spending by Category
+            </h3>
+            <span style="font-size: 12px; color: var(--text-muted);">{{ month_name }}</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="expenseCategoryChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-clock-rotate-left" style="color: var(--gold-amber);"></i>
+                Recent Financial Activity
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Latest recorded income and expense events</p>
+        </div>
+        <div>
+            <a href="{{ url_for('transactions') }}" class="btn btn-secondary btn-sm">
+                View All Transactions <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Title & Description</th>
+                    <th>Account</th>
+                    <th>Category</th>
+                    <th>Type</th>
+                    <th style="text-align: right;">Amount</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if recent_transactions %}
+                    {% for t in recent_transactions %}
+                    <tr>
+                        <td style="white-space: nowrap; font-weight: 500;">
+                            <i class="fa-regular fa-calendar" style="color: var(--text-muted); margin-right: 6px;"></i>
+                            {{ t.date }}
+                        </td>
+                        <td>
+                            <div style="font-weight: 600; color: var(--text-headline);">{{ t.title }}</div>
+                            {% if t.description %}
+                                <div style="font-size: 12px; color: var(--text-muted);">{{ t.description }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ bank_logo(t.bank_code or '', t.account_name or 'Default', '', '', 'sm') }}
+                        </td>
+                        <td>
+                            <span class="badge badge-category">{{ t.category }}</span>
+                        </td>
+                        <td>
+                            {% if t.type == 'income' %}
+                                <span class="badge badge-income"><i class="fa-solid fa-arrow-up"></i> Income</span>
+                            {% else %}
+                                <span class="badge badge-expense"><i class="fa-solid fa-arrow-down"></i> Expense</span>
+                            {% endif %}
+                        </td>
+                        <td style="text-align: right;">
+                            <span class="{% if t.type == 'income' %}amount-income{% else %}amount-expense{% endif %}">
+                                {% if t.type == 'income' %}+{% else %}-{% endif %}{{ currency }}{{ "%.2f"|format(t.amount) }}
+                            </span>
+                        </td>
+                        <td style="text-align: center; white-space: nowrap;">
+                            <button type="button" class="btn-icon btn-view-receipt" title="View Digital Receipt"
+                                    data-type="{{ t.type }}" data-title="{{ t.title }}" data-amount="{{ t.amount }}"
+                                    data-account="{{ t.account_name or 'Default' }}"
+                                    data-category="{{ t.category }}" data-date="{{ t.date }}">
+                                <i class="fa-solid fa-receipt"></i>
+                            </button>
+                            <button type="button" class="btn-icon btn-trigger-delete" title="Delete Entry"
+                                    data-action="{{ url_for('delete_transaction', id=t.id) }}"
+                                    data-title="{{ t.title }}">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-wallet empty-state-icon"></i>
+                                <h3>No Transactions Found</h3>
+                                <p>Start tracking your financial transactions to populate your executive dashboard.</p>
+                                <button class="btn btn-gold btn-sm" onclick="openModal('addExpenseModal')">
+                                    <i class="fa-solid fa-plus"></i> Record First Expense
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Quick Add Income Modal -->
+<div class="modal-overlay" id="addIncomeModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-arrow-trend-up" style="color: var(--emerald);"></i> Add New Income</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_income') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Income Title / Source</label>
+                    <input type="text" name="title" class="form-control" placeholder="e.g. Monthly Salary, Freelance project" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Amount ({{ currency }})</label>
+                        <div class="input-group"><span class="input-group-prefix">&#8377;</span><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select" required>
+                            {% for cat in income_categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Date Received</label>
+                        <input type="date" name="date" class="form-control" value="{{ today }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account / Wallet</label>
+                        <select name="account_id" class="form-select" required>
+                            {% for acc in user_accounts %}
+                                <option value="{{ acc.id }}">{{ acc.name }} ({{ acc.account_type }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description (Optional)</label>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Details about this deposit or transfer"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" style="background: var(--emerald); border-color: var(--emerald);">
+                    <i class="fa-solid fa-check"></i> Save Income
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Quick Add Expense Modal -->
+<div class="modal-overlay" id="addExpenseModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-arrow-trend-down" style="color: var(--ruby);"></i> Record New Expense</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_expense') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Expense Title / Merchant</label>
+                    <input type="text" name="title" class="form-control" placeholder="e.g. Supermarket Grocery, Electric bill" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Amount ({{ currency }})</label>
+                        <div class="input-group"><span class="input-group-prefix">&#8377;</span><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select" required>
+                            {% for cat in expense_categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Date Spent</label>
+                        <input type="date" name="date" class="form-control" value="{{ today }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account / Wallet</label>
+                        <select name="account_id" class="form-select" required>
+                            {% for acc in user_accounts %}
+                                <option value="{{ acc.id }}">{{ acc.name }} ({{ acc.account_type }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description (Optional)</label>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Notes, invoice number, or items"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold">
+                    <i class="fa-solid fa-check"></i> Record Expense
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    initIncomeVsExpenseChart('incomeVsExpenseChart');
+    initExpenseCategoriesChart('expenseCategoryChart', '{{ current_month }}');
+});
+</script>
+{% endblock %}
+

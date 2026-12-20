@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ current_theme or 'aurum' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}Dashboard{% endblock %} - Daily Expense Tracker Pro</title>
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='images/brand_logo.jpg') }}">
+
+    <script>
+        (function() {
+            var serverTheme = "{{ current_theme or 'aurum' }}";
+            try {
+                {% if current_user %}
+                localStorage.setItem('det_theme', serverTheme);
+                {% else %}
+                var saved = localStorage.getItem('det_theme');
+                if (saved) document.documentElement.setAttribute('data-theme', saved);
+                {% endif %}
+            } catch (e) {}
+        })();
+    </script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script>
+        window.USER_CURRENCY = "{{ currency or '₹' }}";
+    </script>
+</head>
+<body>
+
+<div class="app-layout">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="brand-crest">
+                <img src="{{ url_for('static', filename='images/brand_logo.jpg') }}" alt="Daily Expense Tracker Logo">
+            </div>
+            <div class="brand-info">
+                <h2>DAILY EXPENSE</h2>
+                <span>Tracker</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-title">Core Management</div>
+            <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Executive Dashboard</span>
+            </a>
+            <a href="{{ url_for('accounts') }}" class="nav-link {% if request.endpoint == 'accounts' %}active{% endif %}">
+                <i class="fa-solid fa-building-columns"></i>
+                <span>Accounts & Wallets</span>
+            </a>
+            <a href="{{ url_for('income') }}" class="nav-link {% if request.endpoint == 'income' %}active{% endif %}">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+                <span>Income Records</span>
+            </a>
+            <a href="{{ url_for('expenses') }}" class="nav-link {% if request.endpoint == 'expenses' %}active{% endif %}">
+                <i class="fa-solid fa-arrow-trend-down"></i>
+                <span>Expense Records</span>
+            </a>
+            <a href="{{ url_for('transactions') }}" class="nav-link {% if request.endpoint == 'transactions' %}active{% endif %}">
+                <i class="fa-solid fa-receipt"></i>
+                <span>Transaction History</span>
+            </a>
+            <a href="{{ url_for('import_transactions') }}" class="nav-link {% if request.endpoint == 'import_transactions' %}active{% endif %}">
+                <i class="fa-solid fa-file-import"></i>
+                <span>Excel / CSV Import</span>
+            </a>
+
+            <div class="nav-section-title">Planning & Calendar</div>
+            <a href="{{ url_for('financial_calendar') }}" class="nav-link {% if request.endpoint == 'financial_calendar' %}active{% endif %}">
+                <i class="fa-solid fa-calendar-days"></i>
+                <span>Financial Calendar</span>
+            </a>
+            <a href="{{ url_for('budget') }}" class="nav-link {% if request.endpoint == 'budget' %}active{% endif %}">
+                <i class="fa-solid fa-wallet"></i>
+                <span>Monthly Budgets</span>
+            </a>
+            <a href="{{ url_for('savings') }}" class="nav-link {% if request.endpoint == 'savings' %}active{% endif %}">
+                <i class="fa-solid fa-piggy-bank"></i>
+                <span>Savings Goals</span>
+            </a>
+            <a href="{{ url_for('recurring') }}" class="nav-link {% if request.endpoint == 'recurring' %}active{% endif %}">
+                <i class="fa-solid fa-rotate"></i>
+                <span>Recurring Payments</span>
+            </a>
+            <a href="{{ url_for('categories') }}" class="nav-link {% if request.endpoint == 'categories' %}active{% endif %}">
+                <i class="fa-solid fa-tags"></i>
+                <span>My Categories</span>
+            </a>
+            <div class="nav-section-title">Smart Analytics & AI</div>
+            <a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Reports & Analytics</span>
+            </a>
+            <a href="{{ url_for('comparison') }}" class="nav-link {% if request.endpoint == 'comparison' %}active{% endif %}">
+                <i class="fa-solid fa-code-compare"></i>
+                <span>Period Comparison</span>
+            </a>
+            <a href="{{ url_for('predictions') }}" class="nav-link {% if request.endpoint == 'predictions' %}active{% endif %}">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Expense Prediction</span>
+            </a>
+            <a href="{{ url_for('assistant') }}" class="nav-link {% if request.endpoint == 'assistant' %}active{% endif %}">
+                <i class="fa-solid fa-robot"></i>
+                <span>AI Financial Assistant</span>
+            </a>
+            {% if current_user and current_user.role == 'admin' %}
+            <div class="nav-section-title">Administration</div>
+            <a href="{{ url_for('admin_panel') }}" class="nav-link {% if request.endpoint == 'admin_panel' %}active{% endif %}">
+                <i class="fa-solid fa-user-lock" style="color: var(--gold-400);"></i>
+                <span>Admin Control Center</span>
+            </a>
+            {% endif %}
+            <div class="nav-section-title">Account & System</div>
+            <a href="{{ url_for('activity') }}" class="nav-link {% if request.endpoint == 'activity' %}active{% endif %}">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Activity Log</span>
+            </a> 
+            <a href="{{ url_for('profile') }}" class="nav-link {% if request.endpoint == 'profile' %}active{% endif %}">
+                <i class="fa-solid fa-user-shield"></i>
+                <span>Profile Settings</span>
+            </a>
+            <a href="{{ url_for('home') }}" class="nav-link">
+                <i class="fa-solid fa-house"></i>
+                <span>Front Page</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a href="{{ url_for('profile') }}" class="user-mini-badge" title="Account &amp; Profile Settings">
+                <div class="user-avatar-circle">
+                    {{ current_user.full_name[:1] if current_user else 'U' }}
+                    <span class="user-online-dot"></span>
+                </div>
+                <div class="user-details-mini">
+                    <span class="user-name">{{ current_user.full_name if current_user else 'User' }}</span>
+                    <span class="user-role">
+                        @{{ current_user.username if current_user else 'member' }}
+                        {% if current_user and current_user.role == 'admin' %}
+                            &middot; <strong style="color: var(--gold-400);">ADMIN</strong>
+                        {% endif %}
+                    </span>
+                </div>
+            </a>
+            <a href="{{ url_for('logout') }}" class="logout-btn-mini" title="Sign Out">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </a>
+        </div>
+    </aside>
+
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle Navigation">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="page-breadcrumb">
+                    <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                    <p>{% block page_subtitle %}Personal Finance & Real-Time Expense Tracking{% endblock %}</p>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <button type="button" class="btn btn-secondary btn-sm quick-jump-btn" id="quickJumpBtn" title="Quick Jump (Ctrl+K)" aria-label="Quick Jump">
+                    <i class="fa-solid fa-magnifying-glass" style="color: var(--gold-amber);"></i>
+                    <span class="theme-trigger-label">Quick Jump</span>
+                    <span class="kbd-hint">Ctrl+K</span>
+                </button>
+                <div class="topbar-date">
+                    <i class="fa-regular fa-calendar-check"></i>
+                    <span>{{ today }}</span>
+                </div>
+                <div class="theme-wrapper" id="themeWrapper">
+                    <button type="button" class="btn btn-secondary btn-sm theme-trigger-btn" id="themeToggleBtn" title="Switch Theme" aria-label="Switch Theme">
+                        <span class="theme-dot-mini"></span>
+                        <i class="fa-solid fa-palette" style="color: var(--gold-amber);"></i>
+                        <span class="theme-trigger-label">Theme</span>
+                    </button>
+                    <div class="theme-dropdown" id="themeDropdown">
+                        <div class="theme-dropdown-header">
+                            <span><i class="fa-solid fa-swatchbook" style="color: var(--gold-400); margin-right: 6px;"></i>Select App Theme</span>
+                            <span style="font-size: 11px; opacity: 0.8;">{{ available_themes|length }} Themes</span>
+                        </div>
+                        <div class="theme-dropdown-list">
+                            {% for t in available_themes %}
+                            <button type="button" class="theme-option-btn {% if current_theme == t.id %}active{% endif %}" data-theme-id="{{ t.id }}">
+                                <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                                    <i class="fa-solid {{ t.icon }}" style="width: 16px; text-align: center; color: var(--gold-amber);"></i>
+                                    <div style="min-width: 0;">
+                                        <div style="font-weight: 700; font-size: 12.5px; line-height: 1.2;">{{ t.name }}</div>
+                                        <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ t.subtitle }}</div>
+                                    </div>
+                                </div>
+                                <div class="theme-swatches">
+                                    {% for sw in t.swatches %}
+                                    <span class="theme-swatch" style="background: {{ sw }};"></span>
+                                    {% endfor %}
+                                </div>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="notif-wrapper" id="notifWrapper">
+                    <button type="button" class="btn btn-secondary btn-sm" id="notifBellBtn" title="Notifications" style="position: relative;">
+                        <i class="fa-solid fa-bell" style="color: var(--gold-amber);"></i>
+                        <span class="notif-pulse-badge" id="notifBadgeCount" style="{% if not unread_notifications %}display:none;{% endif %}">
+                            {{ unread_notifications if unread_notifications < 100 else '99+' }}
+                        </span>
+                    </button>
+                    <div class="notif-dropdown" id="notifDropdown">
+                        <div class="notif-dropdown-header">
+                            <span style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px;">
+                                <i class="fa-solid fa-bell" style="color: var(--gold-400); margin-right: 6px;"></i>
+                                Live Notifications
+                            </span>
+                            <button type="button" id="markAllReadBtn" style="background: rgba(255,255,255,0.14); border: none; color: #fef08a; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer;">
+                                Mark all read
+                            </button>
+                        </div>
+                        <div class="notif-dropdown-list">
+                            {% if recent_notifications %}
+                                {% for n in recent_notifications %}
+                                <div class="notif-item-row {% if not n.is_read %}unread{% endif %}">
+                                    <i class="fa-solid {% if n.level == 'success' %}fa-circle-arrow-down{% elif n.level == 'danger' %}fa-circle-exclamation{% elif n.level == 'warning' %}fa-triangle-exclamation{% else %}fa-paper-plane{% endif %}"
+                                       style="margin-top: 3px; color: {% if n.level == 'success' %}var(--emerald){% elif n.level == 'danger' %}var(--ruby){% elif n.level == 'warning' %}var(--amber){% else %}var(--sapphire){% endif %};"></i>
+                                    <div>
+                                        <div style="color: var(--text-headline); font-weight: {% if not n.is_read %}700{% else %}500{% endif %};">{{ n.message }}</div>
+                                        <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">{{ n.created_at }}</div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div style="padding: 24px; text-align: center; font-size: 12.5px; color: var(--text-muted);">
+                                    No notifications yet. Receive or send money to see live alerts here!
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="notif-dropdown-footer">
+                            <span style="font-size: 11.5px; color: var(--text-muted);">Latest 8 alerts</span>
+                            <a href="{{ url_for('notifications') }}" style="font-size: 12px; font-weight: 700;">View All &rarr;</a>
+                        </div>
+                    </div>
+                </div>
+                {% block topbar_actions %}{% endblock %}
+            </div>
+        </header>
+
+        <main class="content-body">
+            <div class="alerts-container">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}">
+                                <div class="alert-content">
+                                    {% if category == 'success' %}
+                                        <i class="fa-solid fa-circle-check"></i>
+                                    {% elif category == 'danger' %}
+                                        <i class="fa-solid fa-circle-exclamation"></i>
+                                    {% elif category == 'warning' %}
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                    {% else %}
+                                        <i class="fa-solid fa-circle-info"></i>
+                                    {% endif %}
+                                    <span>{{ message }}</span>
+                                </div>
+                                <button type="button" class="alert-close" aria-label="Close">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+            </div>
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<div class="modal-overlay" id="deleteConfirmModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-triangle-exclamation" style="color: var(--ruby);"></i> Confirm Action</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete <strong id="deleteItemTitle" style="color: var(--text-headline);">this record</strong>?</p>
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 8px;">This will permanently remove this record from the SQLite database.</p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+            <form id="deleteConfirmForm" method="POST" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-danger">Confirm Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Jump Navigation Palette Modal -->
+<div class="modal-overlay" id="quickJumpModal">
+    <div class="modal-box" style="max-width: 480px;">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-compass" style="color: var(--gold-amber);"></i> Quick Jump Navigation</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <div class="modal-body" style="padding: 20px 24px 24px;">
+            <input type="text" id="quickJumpInput" class="form-control" placeholder="Search pages (e.g. Budget, Savings, AI, Import, Theme)..." autocomplete="off">
+            <div class="quick-jump-list" id="quickJumpList">
+                <a href="{{ url_for('dashboard') }}" class="quick-jump-item"><span><i class="fa-solid fa-chart-pie"></i> Executive Dashboard</span><span style="font-size:11px; color:var(--text-muted);">Overview</span></a>
+                <a href="{{ url_for('accounts') }}" class="quick-jump-item"><span><i class="fa-solid fa-building-columns"></i> Accounts &amp; Wallets</span><span style="font-size:11px; color:var(--text-muted);">Banks &amp; UPI</span></a>
+                <a href="{{ url_for('income') }}" class="quick-jump-item"><span><i class="fa-solid fa-arrow-trend-up"></i> Income Records</span><span style="font-size:11px; color:var(--text-muted);">Inflows</span></a>
+                <a href="{{ url_for('expenses') }}" class="quick-jump-item"><span><i class="fa-solid fa-arrow-trend-down"></i> Expense Records</span><span style="font-size:11px; color:var(--text-muted);">Outflows</span></a>
+                <a href="{{ url_for('transactions') }}" class="quick-jump-item"><span><i class="fa-solid fa-receipt"></i> Transaction History</span><span style="font-size:11px; color:var(--text-muted);">Search &amp; Export</span></a>
+                <a href="{{ url_for('import_transactions') }}" class="quick-jump-item"><span><i class="fa-solid fa-file-import"></i> Excel / CSV Import</span><span style="font-size:11px; color:var(--text-muted);">Upload Sheet</span></a>
+                <a href="{{ url_for('financial_calendar') }}" class="quick-jump-item"><span><i class="fa-solid fa-calendar-days"></i> Financial Calendar</span><span style="font-size:11px; color:var(--text-muted);">Schedule</span></a>
+                <a href="{{ url_for('budget') }}" class="quick-jump-item"><span><i class="fa-solid fa-wallet"></i> Monthly Budgets</span><span style="font-size:11px; color:var(--text-muted);">Limits</span></a>
+                <a href="{{ url_for('savings') }}" class="quick-jump-item"><span><i class="fa-solid fa-piggy-bank"></i> Savings Goals</span><span style="font-size:11px; color:var(--text-muted);">Targets</span></a>
+                <a href="{{ url_for('recurring') }}" class="quick-jump-item"><span><i class="fa-solid fa-rotate"></i> Recurring Payments</span><span style="font-size:11px; color:var(--text-muted);">Auto-Post</span></a>
+                <a href="{{ url_for('categories') }}" class="quick-jump-item"><span><i class="fa-solid fa-tags"></i> My Categories</span><span style="font-size:11px; color:var(--text-muted);">Customize</span></a>
+                <a href="{{ url_for('reports') }}" class="quick-jump-item"><span><i class="fa-solid fa-chart-line"></i> Reports &amp; Analytics</span><span style="font-size:11px; color:var(--text-muted);">Charts &amp; PDF</span></a>
+                <a href="{{ url_for('comparison') }}" class="quick-jump-item"><span><i class="fa-solid fa-code-compare"></i> Period Comparison</span><span style="font-size:11px; color:var(--text-muted);">Compare</span></a>
+                <a href="{{ url_for('predictions') }}" class="quick-jump-item"><span><i class="fa-solid fa-wand-magic-sparkles"></i> Expense Prediction</span><span style="font-size:11px; color:var(--text-muted);">Forecast</span></a>
+                <a href="{{ url_for('assistant') }}" class="quick-jump-item"><span><i class="fa-solid fa-robot"></i> AI Financial Assistant</span><span style="font-size:11px; color:var(--text-muted);">Copilot</span></a>
+                <a href="{{ url_for('profile') }}" class="quick-jump-item"><span><i class="fa-solid fa-user-shield"></i> Profile &amp; Theme Settings</span><span style="font-size:11px; color:var(--text-muted);">Preferences</span></a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Digital Payment Slip Modal -->
+<div class="modal-overlay" id="receiptSlipModal">
+    <div class="modal-box" style="max-width: 420px;">
+        <div class="modal-header" style="background: var(--banner-bg); color: #fff;">
+            <h3 style="color: #fff;"><i class="fa-solid fa-receipt" style="color: var(--gold-400);"></i> Digital Payment Slip</h3>
+            <button type="button" class="modal-close-btn" style="color: #fff;">&times;</button>
+        </div>
+        <div class="modal-body" id="receiptSlipBody" style="text-align: center;"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()"><i class="fa-solid fa-print"></i> Print Slip</button>
+            <button type="button" class="btn btn-gold btn-sm btn-modal-cancel">Close</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-stack" id="liveToastStack"></div>
+
+<script src="{{ url_for('static', filename='js/validation.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const bellBtn = document.getElementById('notifBellBtn');
+    const dropdown = document.getElementById('notifDropdown');
+    const wrapper = document.getElementById('notifWrapper');
+    const markAllBtn = document.getElementById('markAllReadBtn');
+    const badge = document.getElementById('notifBadgeCount');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    if (bellBtn && dropdown) {
+        bellBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            dropdown.classList.toggle('open');
+        });
+        document.addEventListener('click', function(e) {
+            if (wrapper && !wrapper.contains(e.target)) {
+                dropdown.classList.remove('open');
+            }
+        });
+    }
+
+    if (markAllBtn) {
+        markAllBtn.addEventListener('click', async function() {
+            try {
+                await fetch('/api/notifications/mark-read', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({})
+                });
+                if (badge) badge.style.display = 'none';
+                document.querySelectorAll('.notif-item-row.unread').forEach(el => el.classList.remove('unread'));
+            } catch (e) {}
+        });
+    }
+
+    // Pop up live website toast for new unread money received / sent / transfer notifications
+    const unreadAlerts = [
+        {% for n in recent_notifications if not n.is_read %}
+        { id: {{ n.id }}, message: {{ n.message|tojson }}, level: {{ n.level|tojson }} },
+        {% endfor %}
+    ];
+    const toastStack = document.getElementById('liveToastStack');
+    if (toastStack && unreadAlerts.length > 0) {
+        let seen = [];
+        try { seen = JSON.parse(sessionStorage.getItem('seen_toast_ids') || '[]'); } catch (e) {}
+        const fresh = unreadAlerts.filter(a => !seen.includes(a.id)).slice(0, 3);
+        fresh.forEach(function(item, idx) {
+            seen.push(item.id);
+            setTimeout(function() {
+                const toast = document.createElement('div');
+                toast.className = `live-toast toast-${item.level || 'info'}`;
+                const iconCls = item.level === 'success' ? 'fa-circle-arrow-down' : (item.level === 'danger' ? 'fa-circle-exclamation' : (item.level === 'warning' ? 'fa-triangle-exclamation' : 'fa-paper-plane'));
+                const iconColor = item.level === 'success' ? 'var(--emerald)' : (item.level === 'danger' ? 'var(--ruby)' : (item.level === 'warning' ? 'var(--amber)' : 'var(--sapphire)'));
+                toast.innerHTML = `
+                    <i class="fa-solid ${iconCls}" style="font-size: 18px; color: ${iconColor}; margin-top: 2px;"></i>
+                    <div style="flex: 1; font-size: 13px; color: var(--text-headline); font-weight: 600;"></div>
+                    <button type="button" aria-label="Close" style="background:none;border:none;font-size:16px;color:var(--text-muted);cursor:pointer;">&times;</button>
+                `;
+                toast.querySelector('div').textContent = item.message;
+                toast.querySelector('button').addEventListener('click', function() {
+                    toast.remove();
+                    fetch('/api/notifications/mark-read', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                        body: JSON.stringify({ id: item.id })
+                    }).catch(() => {});
+                });
+                toastStack.appendChild(toast);
+                setTimeout(() => { if (toast.parentElement) toast.remove(); }, 7000);
+            }, idx * 250);
+        });
+        try { sessionStorage.setItem('seen_toast_ids', JSON.stringify(seen.slice(-50))); } catch (e) {}
+    }
+
+    document.querySelectorAll('.btn-view-receipt').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const cur = window.USER_CURRENCY || '₹';
+            const d = this.dataset;
+            const isInc = d.type === 'income';
+            const sign = isInc ? '+' : '-';
+            const color = isInc ? '#059669' : '#e11d48';
+            const body = document.getElementById('receiptSlipBody');
+            if (!body) return;
+            body.innerHTML = `
+                <div style="padding: 8px 0 14px; border-bottom: 1px dashed var(--border-card);">
+                    <span class="badge ${isInc ? 'badge-income' : 'badge-expense'}">${isInc ? 'INCOME' : 'EXPENSE'}</span>
+                    <div style="font-family: 'Outfit', sans-serif; font-size: 32px; font-weight: 800; color: ${color}; margin-top: 10px;">
+                        ${sign}${cur}${Number(d.amount || 0).toFixed(2)}
+                    </div>
+                    <div style="font-weight: 700; color: var(--text-headline); margin-top: 4px;">${d.title || ''}</div>
+                </div>
+                <div style="text-align: left; font-size: 13px; display: grid; gap: 9px; padding-top: 14px;">
+                    <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted);">Account / Bank</span><strong>${d.account || 'Default'}</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted);">Category</span><strong>${d.category || '-'}</strong></div>
+                    <div style="display:flex; justify-content:space-between;"><span style="color:var(--text-muted);">Date</span><strong>${d.date || '-'}</strong></div>
+                </div>
+            `;
+            openModal('receiptSlipModal');
+        });
+    });
+});
+</script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>

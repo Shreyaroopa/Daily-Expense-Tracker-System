@@ -1,0 +1,239 @@
+﻿{% extends 'layout.html' %}
+
+{% block title %}Monthly Budget Management{% endblock %}
+{% block page_title %}Monthly Budget & Spending Limits{% endblock %}
+{% block page_subtitle %}Plan allocations, set category guardrails, and control expenditures for {{ readable_month }}{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-gold btn-sm" onclick="openModal('setBudgetModal')">
+    <i class="fa-solid fa-plus"></i> Set Category Budget
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/budget_art.svg') }}" alt="Monthly Budget Illustration">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-scale-balanced" style="color: var(--gold-amber);"></i> 50 / 30 / 20 Monthly Budgeting Playbook</h3>
+        <p>A proven rule of thumb: allocate roughly <strong>50%</strong> to essential needs (rent, groceries, bills), <strong>30%</strong> to lifestyle wants, and <strong>20%</strong> to savings goals. Watch bars turn amber at 80% and red above 100%.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-check-circle" style="color: var(--emerald);"></i> &lt; 80% Healthy Pace</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-triangle-exclamation" style="color: var(--amber);"></i> 80–99% Caution Zone</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-circle-exclamation" style="color: var(--ruby);"></i> 100%+ Limit Exceeded</span>
+        </div>
+    </div>
+</div>
+
+<div class="filters-toolbar" style="margin-bottom: 24px;">
+    <form method="GET" action="{{ url_for('budget') }}" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <label class="form-label" style="margin-bottom: 0;"><i class="fa-regular fa-calendar-days" style="color: var(--gold-amber);"></i> Target Month:</label>
+            <input type="month" name="month" value="{{ selected_month }}" class="form-control" style="width: auto;" onchange="this.form.submit()">
+            <button type="submit" class="btn btn-secondary btn-sm">Load Month</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted);">
+            Viewing budget allocations for: <strong>{{ readable_month }}</strong>
+        </div>
+    </form>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Total Allocated Budget</span>
+            <div class="stat-icon primary">
+                <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_budgeted) }}</div>
+        <div class="stat-sub">Spending limit for {{ readable_month }}</div>
+    </div>
+
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">Actual Spent</span>
+            <div class="stat-icon danger">
+                <i class="fa-solid fa-cart-shopping"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_spent) }}</div>
+        <div class="stat-sub">Consumption in budgeted categories</div>
+    </div>
+
+    <div class="card card-stat {% if total_remaining >= 0 %}success{% else %}danger{% endif %}">
+        <div class="stat-header">
+            <span class="stat-label">Remaining Margin</span>
+            <div class="stat-icon {% if total_remaining >= 0 %}success{% else %}danger{% endif %}">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+        </div>
+        <div class="stat-value" style="color: {% if total_remaining >= 0 %}var(--emerald){% else %}var(--ruby){% endif %};">
+            {{ currency }}{{ "%.2f"|format(total_remaining) }}
+        </div>
+        <div class="stat-sub">{% if total_remaining >= 0 %}Available to spend{% else %}Deficit limit exceeded!{% endif %}</div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">Overall Utilization</span>
+            <div class="stat-icon warning">
+                <i class="fa-solid fa-percent"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ overall_spent_pct }}%</div>
+        <div class="progress-bar-container" style="margin-top: 6px; margin-bottom: 0;">
+            <div class="progress-bar-fill {% if overall_spent_pct > 100 %}progress-danger{% elif overall_spent_pct >= 80 %}progress-warning{% else %}progress-safe{% endif %}"
+                 style="width: {{ 100 if overall_spent_pct > 100 else overall_spent_pct }}%;">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="table-header-bar" style="background: none; border: none; padding: 0 0 16px 0;">
+    <div>
+        <h3 class="card-title">
+            <i class="fa-solid fa-layer-group" style="color: var(--gold-amber);"></i>
+            Category Spending Limits & Alerts
+        </h3>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Track actual expense versus envelope ceiling</p>
+    </div>
+    <button class="btn btn-gold btn-sm" onclick="openModal('setBudgetModal')">
+        <i class="fa-solid fa-plus"></i> Add New Category Limit
+    </button>
+</div>
+
+{% if budget_details %}
+    <div class="cards-grid-2">
+        {% for b in budget_details %}
+        <div class="budget-card" style="border-top: 4px solid {% if b.status == 'danger' %}var(--ruby){% elif b.status == 'warning' %}var(--amber){% else %}var(--emerald){% endif %};">
+            <div class="budget-card-top">
+                <div class="budget-info">
+                    <h4>{{ b.category }}</h4>
+                    <p>Allocated for {{ readable_month }}</p>
+                </div>
+                <div>
+                    {% if b.status == 'danger' %}
+                        <span class="badge" style="background: var(--ruby-surface); color: var(--ruby); border: 1px solid var(--ruby-border);">
+                            <i class="fa-solid fa-circle-exclamation"></i> Over Budget ({{ b.percentage }}%)
+                        </span>
+                    {% elif b.status == 'warning' %}
+                        <span class="badge" style="background: var(--amber-surface); color: var(--amber); border: 1px solid var(--amber-border);">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Nearing Limit ({{ b.percentage }}%)
+                        </span>
+                    {% else %}
+                        <span class="badge" style="background: var(--emerald-surface); color: var(--emerald); border: 1px solid var(--emerald-border);">
+                            <i class="fa-solid fa-circle-check"></i> On Track ({{ b.percentage }}%)
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="budget-numbers">
+                <div>
+                    <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Spent:</span><br>
+                    <span style="font-size: 15px; color: {% if b.spent > b.allocated %}var(--ruby){% else %}var(--text-headline){% endif %}; font-weight: 700;">
+                        {{ currency }}{{ "%.2f"|format(b.spent) }}
+                    </span>
+                </div>
+                <div style="text-align: right;">
+                    <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Limit:</span><br>
+                    <span style="font-size: 15px; color: var(--text-headline); font-weight: 700;">
+                        {{ currency }}{{ "%.2f"|format(b.allocated) }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="progress-bar-container">
+                <div class="progress-bar-fill {% if b.status == 'danger' %}progress-danger{% elif b.status == 'warning' %}progress-warning{% else %}progress-safe{% endif %}"
+                     style="width: {{ 100 if b.percentage > 100 else b.percentage }}%;">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12.5px;">
+                <span style="color: {% if b.remaining >= 0 %}var(--emerald){% else %}var(--ruby){% endif %}; font-weight: 600;">
+                    {% if b.remaining >= 0 %}
+                        {{ currency }}{{ "%.2f"|format(b.remaining) }} remaining
+                    {% else %}
+                        {{ currency }}{{ "%.2f"|format(b.remaining|abs) }} over budget!
+                    {% endif %}
+                </span>
+
+                <div style="display: flex; gap: 6px;">
+                    <button type="button" class="btn-icon btn-trigger-edit" title="Edit Budget Limit"
+                            data-modal="setBudgetModal"
+                            data-action="{{ url_for('set_budget') }}"
+                            data-field-category="{{ b.category }}"
+                            data-field-amount="{{ b.allocated }}"
+                            data-field-month="{{ selected_month }}">
+                        <i class="fa-regular fa-pen-to-square"></i>
+                    </button>
+
+                    <form method="POST" action="{{ url_for('delete_budget', id=b.id) }}" style="margin: 0;" onsubmit="return confirm('Remove budget for {{ b.category }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="month" value="{{ selected_month }}">
+                        <button type="submit" class="btn-icon delete" title="Delete Budget">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="empty-state">
+            <i class="fa-solid fa-piggy-bank empty-state-icon"></i>
+            <h3>No Budgets Configured for {{ readable_month }}</h3>
+            <p>Define spending allowances for food, entertainment, utilities, and shopping to maintain fiscal discipline.</p>
+            <button class="btn btn-gold btn-sm" onclick="openModal('setBudgetModal')">
+                <i class="fa-solid fa-plus"></i> Set First Category Budget
+            </button>
+        </div>
+    </div>
+{% endif %}
+
+<div class="modal-overlay" id="setBudgetModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-sliders" style="color: var(--gold-amber);"></i> Set / Update Category Budget</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('set_budget') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Expense Category</label>
+                    <select name="category" class="form-select" required>
+                        {% for cat in expense_categories %}
+                            <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Month</label>
+                        <input type="month" name="month" class="form-control" value="{{ selected_month }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Budget Ceiling ({{ currency }})</label>
+                        <div class="input-group"><span class="input-group-prefix">&#8377;</span><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold">
+                    <i class="fa-solid fa-check"></i> Save Budget
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+

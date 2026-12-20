@@ -1,0 +1,190 @@
+{% extends 'layout.html' %}
+
+{% block title %}Profile Settings{% endblock %}
+{% block page_title %}Account Profile & Preferences{% endblock %}
+{% block page_subtitle %}Manage identity credentials, security authentication, and regional currency configuration{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/savings_art.svg') }}" alt="Profile and Portfolio Backup">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-user-shield" style="color: var(--gold-amber);"></i> Personalization, Security &amp; Data Portability</h3>
+        <p>Switch currencies, customize your application theme, update password credentials, or download a complete JSON backup and Executive PDF statement of your entire portfolio.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-palette"></i> 6 Synced Themes</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-coins"></i> 7 Global Currencies</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-download"></i> Full JSON &amp; PDF Backup</span>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px;">
+    <div class="card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-id-card" style="color: var(--gold-amber);"></i>
+                Personal Profile
+            </h3>
+            <div style="display: flex; gap: 6px;">
+                {% if user.role == 'admin' %}
+                    <span class="role-chip-admin"><i class="fa-solid fa-shield-halved"></i> Admin</span>
+                {% else %}
+                    <span class="badge badge-gold">Standard User</span>
+                {% endif %}
+                <span class="badge badge-income">Active</span>
+            </div>
+        </div>
+
+        <form method="POST" action="{{ url_for('update_profile') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" class="form-control" value="{{ user.username }}" disabled style="background: var(--bg-subtle); cursor: not-allowed;">
+                <small style="color: var(--text-muted); font-size: 11.5px;">Username is immutable and tied to your data partition.</small>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control" value="{{ user.email }}" disabled style="background: var(--bg-subtle); cursor: not-allowed;">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="full_name">Full Name</label>
+                <input type="text" id="full_name" name="full_name" class="form-control" value="{{ user.full_name }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="currency">Default Display Currency</label>
+                <select id="currency" name="currency" class="form-select">
+                    <option value="₹" {% if user.currency == '₹' %}selected{% endif %}>₹ (INR - Indian Rupee)</option>
+                    <option value="$" {% if user.currency == '$' %}selected{% endif %}>$ (USD / Global Dollar)</option>
+                    <option value="€" {% if user.currency == '€' %}selected{% endif %}>€ (EUR - Euro)</option>
+                    <option value="£" {% if user.currency == '£' %}selected{% endif %}>£ (GBP - British Pound)</option>
+                    <option value="¥" {% if user.currency == '¥' %}selected{% endif %}>¥ (JPY - Yen)</option>
+                    <option value="C$" {% if user.currency == 'C$' %}selected{% endif %}>C$ (CAD - Canadian Dollar)</option>
+                    <option value="A$" {% if user.currency == 'A$' %}selected{% endif %}>A$ (AUD - Australian Dollar)</option>
+                </select>
+                <small style="color: var(--text-muted); font-size: 11.5px;">All metrics and charts dynamically reflect this symbol.</small>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Application Theme</label>
+                <div class="theme-grid-picker" id="profileThemePicker">
+                    {% for t in available_themes %}
+                    <label class="theme-card-option {% if current_theme == t.id %}active{% endif %}" data-theme-id="{{ t.id }}">
+                        <input type="radio" name="theme" value="{{ t.id }}" {% if current_theme == t.id %}checked{% endif %}>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                            <span style="font-weight: 700; font-size: 13px;"><i class="fa-solid {{ t.icon }}" style="color: var(--gold-amber); margin-right: 6px;"></i>{{ t.name }}</span>
+                            <span class="theme-swatches">
+                                {% for sw in t.swatches %}
+                                <span class="theme-swatch" style="background: {{ sw }};"></span>
+                                {% endfor %}
+                            </span>
+                        </div>
+                        <span style="font-size: 11.5px; color: var(--text-muted);">{{ t.subtitle }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-gold" style="margin-top: 10px;">
+                <i class="fa-solid fa-floppy-disk"></i> Update Profile
+            </button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-lock" style="color: var(--gold-amber);"></i>
+                Security Authentication
+            </h3>
+            <span class="badge badge-category">Hashed Password</span>
+        </div>
+
+        <form method="POST" action="{{ url_for('change_password') }}" class="validate-passwords">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label" for="current_password">Current Password</label>
+                <input type="password" id="current_password" name="current_password" class="form-control" placeholder="••••••••" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="new_password">New Password</label>
+                <input type="password" id="new_password" name="new_password" class="form-control" placeholder="Min 6 characters" required minlength="6">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="confirm_password">Confirm New Password</label>
+                <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Repeat new password" required minlength="6">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="margin-top: 10px;">
+                <i class="fa-solid fa-shield-halved"></i> Update Password
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header-flex">
+        <h3 class="card-title">
+            <i class="fa-solid fa-vault" style="color: var(--gold-amber);"></i>
+            Financial Portfolio & Health Summary
+        </h3>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span style="font-size: 12.5px; color: var(--text-muted);">Member since: {{ user.created_at[:10] }}</span>
+            <a href="{{ url_for('export_executive_report_pdf') }}" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-file-pdf" style="color: var(--ruby);"></i> Executive PDF
+            </a>
+            <a href="{{ url_for('export_personal_backup') }}" class="btn btn-gold btn-sm">
+                <i class="fa-solid fa-download"></i> Export JSON Backup
+            </a>
+        </div>
+    </div>
+
+    <div class="dashboard-grid" style="margin-bottom: 0;">
+        <div class="card card-stat primary" style="box-shadow: none; border-color: var(--border-card);">
+            <div class="stat-header">
+                <span class="stat-label">Net Liquidity</span>
+            </div>
+            <div class="stat-value" style="color: {% if net_worth >= 0 %}var(--text-headline){% else %}var(--ruby){% endif %};">
+                {{ currency }}{{ "%.2f"|format(net_worth) }}
+            </div>
+            <div class="stat-sub">{{ account_count }} account(s) &middot; {{ transfers_count }} transfer(s)</div>
+        </div>
+
+        <div class="card card-stat success" style="box-shadow: none; border-color: var(--border-card);">
+            <div class="stat-header">
+                <span class="stat-label">Total Inflows</span>
+            </div>
+            <div class="stat-value" style="color: var(--emerald);">
+                {{ currency }}{{ "%.2f"|format(total_income) }}
+            </div>
+            <div class="stat-sub">Lifetime recorded income</div>
+        </div>
+
+        <div class="card card-stat danger" style="box-shadow: none; border-color: var(--border-card);">
+            <div class="stat-header">
+                <span class="stat-label">Total Outflows</span>
+            </div>
+            <div class="stat-value" style="color: var(--ruby);">
+                {{ currency }}{{ "%.2f"|format(total_expenses) }}
+            </div>
+            <div class="stat-sub">Lifetime recorded expenses</div>
+        </div>
+
+        <div class="card card-stat info" style="box-shadow: none; border-color: var(--border-card);">
+            <div class="stat-header">
+                <span class="stat-label">Health Score & Activity</span>
+            </div>
+            <div class="stat-value" style="color: {{ health.color }};">
+                {{ health.score }}/100 ({{ health.grade }})
+            </div>
+            <div class="stat-sub">{{ total_transactions }} tx &middot; {{ goals_count }} goal(s)</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

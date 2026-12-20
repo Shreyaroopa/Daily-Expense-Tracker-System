@@ -1,0 +1,189 @@
+{% extends 'layout.html' %}
+
+{% block title %}Excel / CSV Import{% endblock %}
+{% block page_title %}Bulk Transaction Import (Excel / CSV){% endblock %}
+{% block page_subtitle %}Upload .csv or .xlsx spreadsheets, preview validation & duplicates, and import safely into SQLite{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('download_import_sample') }}" class="btn btn-secondary btn-sm">
+    <i class="fa-solid fa-download" style="color: var(--gold-amber);"></i> Sample CSV Template
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/import_art.svg') }}" alt="Excel and CSV Import Guide">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-file-excel" style="color: var(--emerald);"></i> Clean Bulk Import Workflow</h3>
+        <p>Prepare a <code>.csv</code> or <code>.xlsx</code> sheet with <code>type</code>, <code>title</code>, <code>amount</code>, <code>category</code>, and <code>date</code>. Every upload passes a safe preview step so duplicates and invalid rows are caught before saving.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-check-double"></i> Automatic Duplicate Detection</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-table"></i> Supports .CSV &amp; .XLSX</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-download"></i> Download Sample Template Above</span>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <h3 class="card-title" style="margin-bottom: 12px;">
+        <i class="fa-solid fa-file-import" style="color: var(--gold-amber);"></i>
+        Upload CSV or Excel (.xlsx) File
+    </h3>
+    <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        Expected columns: <code>type</code> (income/expense), <code>title</code>, <code>amount</code>, <code>category</code>, <code>date</code> (YYYY-MM-DD or DD/MM/YYYY), optional <code>account</code> and <code>description</code>.
+    </p>
+    <form method="POST" action="{{ url_for('preview_import') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-row" style="align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Select Spreadsheet (.csv or .xlsx)</label>
+                <input type="file" name="file" accept=".csv,.xlsx" class="form-control" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label">Default Account (when column omitted)</label>
+                <select name="default_account_id" class="form-select">
+                    {% for acc in user_accounts %}
+                        <option value="{{ acc.id }}">{{ acc.name }} ({{ acc.account_type }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-gold">
+                    <i class="fa-solid fa-magnifying-glass"></i> Preview & Validate
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+{% if preview %}
+<div class="table-card" style="margin-bottom: 24px; border: 2px solid var(--gold-primary);">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-clipboard-check" style="color: var(--gold-amber);"></i>
+                Import Preview: {{ preview.filename }} ({{ preview.file_type }})
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">
+                Total: <strong>{{ preview.total_rows }}</strong> &middot;
+                <span style="color: var(--emerald); font-weight: 700;">{{ preview.valid_count }} Valid</span> &middot;
+                <span style="color: var(--amber); font-weight: 700;">{{ preview.duplicate_count }} Duplicate(s)</span> &middot;
+                <span style="color: var(--ruby); font-weight: 700;">{{ preview.error_count }} Invalid</span>
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+            <form method="POST" action="{{ url_for('cancel_import') }}" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary btn-sm">Discard</button>
+            </form>
+            {% if preview.valid_count > 0 or preview.duplicate_count > 0 %}
+            <form method="POST" action="{{ url_for('confirm_import') }}" style="margin: 0; display: flex; align-items: center; gap: 10px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if preview.duplicate_count > 0 %}
+                <label style="font-size: 12.5px; display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                    <input type="checkbox" name="include_duplicates" value="1"> Include duplicates
+                </label>
+                {% endif %}
+                <button type="submit" class="btn btn-gold btn-sm">
+                    <i class="fa-solid fa-database"></i> Save Valid Records ({{ preview.valid_count }})
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Row</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Account</th>
+                    <th style="text-align: right;">Amount</th>
+                    <th>Validation Note</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in preview.rows %}
+                <tr>
+                    <td>#{{ r.row_num }}</td>
+                    <td>
+                        {% if r.status == 'valid' %}
+                            <span class="badge badge-income">Valid</span>
+                        {% elif r.status == 'duplicate' %}
+                            <span class="badge" style="background: var(--amber-surface); color: var(--amber); border: 1px solid var(--amber-border);">Duplicate</span>
+                        {% else %}
+                            <span class="badge badge-expense">Invalid</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ r.date }}</td>
+                    <td>{{ r.type|capitalize }}</td>
+                    <td style="font-weight: 600;">{{ r.title or '-' }}</td>
+                    <td><span class="badge badge-category">{{ r.category }}</span></td>
+                    <td>{{ r.account_name }}</td>
+                    <td style="text-align: right; font-weight: 700;">{{ r.amount_raw or r.amount }}</td>
+                    <td style="font-size: 12px; color: var(--ruby);">
+                        {% if r.errors %}{{ r.errors|join(', ') }}{% elif r.status == 'duplicate' %}Matches existing record{% else %}Ready to import{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="table-card">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-clock-rotate-left" style="color: var(--gold-amber);"></i>
+                Import History
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Audit trail of uploaded spreadsheets</p>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Uploaded At</th>
+                    <th>Filename</th>
+                    <th>Format</th>
+                    <th style="text-align: center;">Total Rows</th>
+                    <th style="text-align: center;">Imported</th>
+                    <th style="text-align: center;">Duplicates Skipped</th>
+                    <th style="text-align: center;">Errors</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if history %}
+                    {% for h in history %}
+                    <tr>
+                        <td>{{ h.created_at }}</td>
+                        <td style="font-weight: 600;">{{ h.filename }}</td>
+                        <td><span class="badge badge-category">{{ h.file_type }}</span></td>
+                        <td style="text-align: center;">{{ h.total_rows }}</td>
+                        <td style="text-align: center; color: var(--emerald); font-weight: 700;">{{ h.imported_count }}</td>
+                        <td style="text-align: center; color: var(--amber);">{{ h.duplicate_count }}</td>
+                        <td style="text-align: center; color: var(--ruby);">{{ h.error_count }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; padding: 32px; color: var(--text-muted);">
+                            No imports yet. Download the sample CSV above to try bulk importing!
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

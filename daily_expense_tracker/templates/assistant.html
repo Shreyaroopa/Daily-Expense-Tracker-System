@@ -1,0 +1,124 @@
+{% extends 'layout.html' %}
+
+{% block title %}AI Financial Assistant{% endblock %}
+{% block page_title %}AI Financial Assistant{% endblock %}
+{% block page_subtitle %}Ask natural-language questions about your spending, accounts, unusual patterns, and saving opportunities{% endblock %}
+
+{% block content %}
+<div style="display: grid; grid-template-columns: 1fr 320px; gap: 22px; align-items: start;">
+    <div class="card" style="display: flex; flex-direction: column; min-height: 520px;">
+        <div class="card-header-flex" style="margin-bottom: 14px;">
+            <h3 class="card-title">
+                <i class="fa-solid fa-robot" style="color: var(--gold-amber);"></i>
+                Smart Finance Copilot
+            </h3>
+            <span class="badge badge-gold">
+                {% if has_external_ai %}Gemini API + Local Engine{% else %}Built-in Analytics Engine{% endif %}
+            </span>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
+            <button type="button" class="btn btn-secondary btn-sm quick-q" data-q="Summarize this month's spending">Summarize this month</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-q" data-q="What are my account balances?">Account balances</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-q" data-q="Show unusual expenses and overspending">Unusual spending</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-q" data-q="Give me personalized saving suggestions">Saving suggestions</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-q" data-q="Predict next month's expenses">Next month prediction</button>
+            <button type="button" class="btn btn-secondary btn-sm quick-q" data-q="Compare this month vs last month">Compare months</button>
+        </div>
+
+        <div id="chatMessages" style="flex: 1; background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 14px; padding: 16px; overflow-y: auto; max-height: 360px; margin-bottom: 14px;">
+            <div style="background: var(--bg-card); color: var(--text-body); border: 1px solid var(--border-card); border-left: 4px solid var(--gold-primary); padding: 12px 14px; border-radius: 10px; margin-bottom: 10px;">
+                <strong style="color: var(--text-headline);">Financial Assistant:</strong> Ask me anything about your expenses, budgets, account balances, upcoming bills, or saving ideas!
+            </div>
+        </div>
+
+        <form id="assistantForm" style="display: flex; gap: 10px;">
+            <input type="text" id="assistantInput" class="form-control" placeholder="Ask e.g. Where can I save more money this month?" required>
+            <button type="submit" class="btn btn-gold">
+                <i class="fa-solid fa-paper-plane"></i> Ask
+            </button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom: 12px;">
+            <i class="fa-solid fa-chart-simple" style="color: var(--gold-amber);"></i>
+            Live Context Snapshot
+        </h3>
+        <div style="font-size: 13px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="padding: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 10px;">
+                <span style="color: var(--text-muted);">Total Liquidity</span><br>
+                <strong style="font-size: 18px; color: var(--text-headline);">{{ currency }}{{ "%.2f"|format(pred.current_liquidity) }}</strong>
+            </div>
+            <div style="padding: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 10px;">
+                <span style="color: var(--text-muted);">Predicted Next Month Expense</span><br>
+                <strong style="font-size: 18px; color: var(--ruby);">{{ currency }}{{ "%.2f"|format(pred.predicted_next_expense) }}</strong>
+            </div>
+            <div style="padding: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 10px;">
+                <span style="color: var(--text-muted);">Active Accounts</span><br>
+                <strong style="color: var(--text-headline);">{{ accounts|length }}</strong> wallet(s)
+            </div>
+            <div style="padding: 12px; background: var(--bg-subtle); border: 1px solid var(--border-card); border-radius: 10px;">
+                <span style="color: var(--text-muted);">Unusual Expenses Flagged</span><br>
+                <strong style="color: var(--text-headline);">{{ pred.unusual_expenses|length }}</strong> item(s)
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('assistantForm');
+    const input = document.getElementById('assistantInput');
+    const box = document.getElementById('chatMessages');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    function appendBubble(sender, text, isUser) {
+        const div = document.createElement('div');
+        div.style.cssText = isUser
+            ? 'background: var(--navy-dark); color: #ffffff; padding: 11px 14px; border-radius: 10px; margin-bottom: 10px; margin-left: 18%; white-space: pre-line;'
+            : 'background: var(--bg-card); color: var(--text-body); border: 1px solid var(--border-card); border-left: 4px solid var(--gold-primary); padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; margin-right: 10%; white-space: pre-line;';
+        const title = document.createElement('strong');
+        title.textContent = sender + ': ';
+        div.appendChild(title);
+        div.appendChild(document.createTextNode(text));
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    async function askQuestion(q) {
+        const trimmed = q.trim();
+        if (!trimmed) return;
+        appendBubble('You', trimmed, true);
+        input.value = '';
+        try {
+            const res = await fetch('/api/assistant/ask', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': csrfToken
+                },
+                body: JSON.stringify({ question: trimmed })
+            });
+            const data = await res.json();
+            appendBubble('Financial Assistant', data.reply || 'Could not generate a response.', false);
+        } catch (err) {
+            appendBubble('Financial Assistant', 'Error reaching the assistant service.', false);
+        }
+    }
+
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        askQuestion(input.value);
+    });
+
+    document.querySelectorAll('.quick-q').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            askQuestion(this.getAttribute('data-q'));
+        });
+    });
+});
+</script>
+{% endblock %}

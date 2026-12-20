@@ -1,0 +1,307 @@
+{% extends 'layout.html' %}
+
+{% block title %}Admin Control Center{% endblock %}
+{% block page_title %}System Administration & Governance{% endblock %}
+{% block page_subtitle %}Manage registered users, roles, account status, platform analytics, system broadcasts, and audit logs{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/hero_tracker.jpg') }}" alt="Admin Control Center">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-user-lock" style="color: var(--gold-amber);"></i> Administrator Governance &amp; Platform Controls</h3>
+        <p>Monitor platform-wide inflows, outflows, wallets, and category demand. Broadcast announcements to all active accounts, manage user access, or reset credentials securely.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-bullhorn"></i> System-Wide Broadcasts</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-users-gear"></i> Role &amp; Account Governance</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-chart-bar"></i> Platform Category Analytics</span>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Registered Users</span>
+            <div class="stat-icon primary"><i class="fa-solid fa-users"></i></div>
+        </div>
+        <div class="stat-value">{{ admin.kpis.total_users }}</div>
+        <div class="stat-sub">{{ admin.kpis.active_users }} active &middot; {{ admin.kpis.admin_users }} admin(s)</div>
+    </div>
+
+    <div class="card card-stat success">
+        <div class="stat-header">
+            <span class="stat-label">Platform Income Volume</span>
+            <div class="stat-icon success"><i class="fa-solid fa-arrow-trend-up"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(admin.kpis.total_income_vol) }}</div>
+        <div class="stat-sub">Across {{ admin.kpis.total_transactions }} transactions</div>
+    </div>
+
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">Platform Expense Volume</span>
+            <div class="stat-icon danger"><i class="fa-solid fa-arrow-trend-down"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(admin.kpis.total_expense_vol) }}</div>
+        <div class="stat-sub">{{ admin.kpis.total_budgets }} budgets &middot; {{ admin.kpis.total_goals }} goals</div>
+    </div>
+
+    <div class="card card-stat info">
+        <div class="stat-header">
+            <span class="stat-label">Wallets & Imports</span>
+            <div class="stat-icon info"><i class="fa-solid fa-building-columns"></i></div>
+        </div>
+        <div class="stat-value">{{ admin.kpis.total_accounts }}</div>
+        <div class="stat-sub">{{ admin.kpis.total_transfers }} transfers &middot; {{ admin.kpis.total_imports }} file imports</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 22px; margin-bottom: 24px;">
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom: 12px;">
+            <i class="fa-solid fa-bullhorn" style="color: var(--gold-amber);"></i>
+            Broadcast System Notification
+        </h3>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">Deliver an alert or announcement to every active user's notification inbox.</p>
+        <form method="POST" action="{{ url_for('admin_broadcast') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label">Severity Level</label>
+                <select name="level" class="form-select">
+                    <option value="info">Info Notice</option>
+                    <option value="success">Good News / Update</option>
+                    <option value="warning">Warning / Reminder</option>
+                    <option value="danger">Urgent Alert</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Announcement Message</label>
+                <textarea name="message" class="form-control" rows="2" placeholder="e.g. Monthly budget review closes this Sunday." required></textarea>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm">
+                <i class="fa-solid fa-paper-plane"></i> Send Broadcast
+            </button>
+        </form>
+    </div>
+
+    <div class="chart-card" style="margin-bottom: 0;">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-chart-bar" style="color: var(--gold-amber);"></i>
+                Platform Expense Volume by Category
+            </h3>
+            <span class="badge badge-gold">All Users</span>
+        </div>
+        <div class="chart-container" style="height: 230px;">
+            <canvas id="adminCategoryChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- User Management Table -->
+<div class="table-card" style="margin-bottom: 24px;">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-user-gear" style="color: var(--gold-amber);"></i>
+                User Directory & Role Management
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Inspect user activity, promote/demote roles, suspend accounts, or reset passwords</p>
+        </div>
+        <form method="GET" action="{{ url_for('admin_panel') }}" style="display: flex; gap: 8px;">
+            <input type="text" name="q" value="{{ search_q }}" class="form-control" placeholder="Search username/email..." style="width: 210px; padding: 7px 12px;">
+            <button type="submit" class="btn btn-secondary btn-sm"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th style="text-align: center;">Accounts</th>
+                    <th style="text-align: center;">Transactions</th>
+                    <th style="text-align: right;">Volume (In / Out)</th>
+                    <th style="text-align: center;">Admin Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in admin.users %}
+                <tr>
+                    <td>
+                        <div style="font-weight: 700; color: var(--text-headline);">{{ u.full_name }}</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">@{{ u.username }} &middot; {{ u.email }}</div>
+                    </td>
+                    <td>
+                        {% if u.role == 'admin' %}
+                            <span class="role-chip-admin"><i class="fa-solid fa-shield-halved"></i> Admin</span>
+                        {% else %}
+                            <span class="badge badge-category">User</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                            <span class="badge badge-income">Active</span>
+                        {% else %}
+                            <span class="badge badge-expense">Suspended</span>
+                        {% endif %}
+                    </td>
+                    <td style="text-align: center;">{{ u.account_count }}</td>
+                    <td style="text-align: center;">{{ u.tx_count }}</td>
+                    <td style="text-align: right; font-size: 12.5px;">
+                        <span style="color: var(--emerald); font-weight: 700;">+{{ u.currency }}{{ "%.0f"|format(u.total_income) }}</span> /
+                        <span style="color: var(--ruby); font-weight: 700;">-{{ u.currency }}{{ "%.0f"|format(u.total_expense) }}</span>
+                    </td>
+                    <td style="text-align: center; white-space: nowrap;">
+                        {% if u.id != current_user.id %}
+                        <div style="display: inline-flex; gap: 6px; align-items: center;">
+                            <form method="POST" action="{{ url_for('admin_toggle_role', id=u.id) }}" style="margin: 0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-secondary btn-sm" title="Switch Role">
+                                    <i class="fa-solid fa-user-shield"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('admin_toggle_status', id=u.id) }}" style="margin: 0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-secondary btn-sm" title="{{ 'Suspend' if u.is_active else 'Activate' }}">
+                                    <i class="fa-solid {{ 'fa-ban' if u.is_active else 'fa-circle-check' }}"></i>
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-secondary btn-sm btn-trigger-edit" title="Reset Password"
+                                    data-modal="adminResetPwModal"
+                                    data-action="{{ url_for('admin_reset_password', id=u.id) }}">
+                                <i class="fa-solid fa-key"></i>
+                            </button>
+                            <button type="button" class="btn-icon delete btn-trigger-delete" title="Delete User"
+                                    data-action="{{ url_for('admin_delete_user', id=u.id) }}"
+                                    data-title="user @{{ u.username }}">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                        {% else %}
+                            <span class="badge badge-gold">Current Admin</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Audit Trail & Import History -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 22px;">
+    <div class="table-card" style="margin-bottom: 0;">
+        <div class="table-header-bar">
+            <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left" style="color: var(--gold-amber);"></i> Global Activity Audit</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead><tr><th>User</th><th>Action</th><th>Details</th></tr></thead>
+                <tbody>
+                    {% for a in admin.recent_activity[:10] %}
+                    <tr>
+                        <td><strong>@{{ a.username }}</strong></td>
+                        <td><span class="badge badge-gold">{{ a.action }}</span></td>
+                        <td style="font-size: 12px;">{{ a.details or '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="table-card" style="margin-bottom: 0;">
+        <div class="table-header-bar">
+            <h3 class="card-title"><i class="fa-solid fa-file-import" style="color: var(--gold-amber);"></i> Recent Spreadsheet Imports</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead><tr><th>User</th><th>File</th><th style="text-align: right;">Imported</th></tr></thead>
+                <tbody>
+                    {% if admin.recent_imports %}
+                        {% for im in admin.recent_imports %}
+                        <tr>
+                            <td><strong>@{{ im.username }}</strong></td>
+                            <td>{{ im.filename }} <span class="badge badge-category">{{ im.file_type }}</span></td>
+                            <td style="text-align: right; color: var(--emerald); font-weight: 700;">{{ im.imported_count }}/{{ im.total_rows }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="3" style="text-align: center; color: var(--text-muted); padding: 24px;">No spreadsheet imports recorded yet.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Reset Password Modal -->
+<div class="modal-overlay" id="adminResetPwModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-key" style="color: var(--gold-amber);"></i> Reset User Password</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">New Password (Min 6 characters)</label>
+                    <input type="password" name="new_password" minlength="6" class="form-control" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold">Update Password</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const canvas = document.getElementById('adminCategoryChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const labels = {{ admin.top_categories|map(attribute='category')|list|tojson }};
+    const values = {{ admin.top_categories|map(attribute='total')|list|tojson }};
+    if (!labels.length) return;
+    const t = typeof getThemeChartTokens === 'function' ? getThemeChartTokens() : { accent: '#d4af37', accentFill: 'rgba(212, 175, 55, 0.85)', linePrimary: '#0f172a', grid: '#f1f5f9', text: '#64748b' };
+    const adminChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Total Platform Expense',
+                data: values,
+                backgroundColor: t.accentFill,
+                borderColor: t.accent,
+                borderWidth: 1.5,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: t.text } },
+                y: { grid: { color: t.grid }, ticks: { color: t.text } }
+            }
+        }
+    });
+    if (typeof registerChart === 'function') {
+        registerChart(adminChart, (inst, tk) => {
+            inst.data.datasets[0].backgroundColor = tk.accentFill;
+            inst.data.datasets[0].borderColor = tk.accent;
+        });
+    }
+});
+</script>
+{% endblock %}

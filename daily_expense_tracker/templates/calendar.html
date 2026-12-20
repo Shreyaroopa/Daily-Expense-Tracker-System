@@ -1,0 +1,147 @@
+{% extends 'layout.html' %}
+
+{% block title %}Financial Calendar{% endblock %}
+{% block page_title %}Interactive Financial Calendar{% endblock %}
+{% block page_subtitle %}Visualize income, daily expenses, daily spending totals, and upcoming recurring payment due dates{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('recurring') }}" class="btn btn-gold btn-sm">
+    <i class="fa-solid fa-rotate"></i> Manage Recurring Bills
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/recurring_art.svg') }}" alt="Financial Calendar Schedule">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-calendar-days" style="color: var(--gold-amber);"></i> Cashflow Timeline &amp; Bill Readiness</h3>
+        <p>Click any event on the calendar to inspect daily income, daily expense totals, or recurring payment details. Gold badges highlight upcoming scheduled inflows and bills.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-circle" style="color: var(--emerald);"></i> Income Events</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-circle" style="color: var(--ruby);"></i> Expense Events</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-circle" style="color: var(--gold-primary);"></i> Due Recurring Bills</span>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid" style="margin-bottom: 24px;">
+    <div class="card card-stat success">
+        <div class="stat-header">
+            <span class="stat-label">This Month Income</span>
+            <div class="stat-icon success"><i class="fa-solid fa-arrow-trend-up"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(month_income) }}</div>
+    </div>
+
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">This Month Expenses</span>
+            <div class="stat-icon danger"><i class="fa-solid fa-arrow-trend-down"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(month_expense) }}</div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">Scheduled Upcoming Bills</span>
+            <div class="stat-icon warning"><i class="fa-solid fa-bell"></i></div>
+        </div>
+        <div class="stat-value">{{ upcoming_due|length }}</div>
+        <div class="stat-sub">Highlighted in Gold on calendar</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 310px; gap: 22px; align-items: start;">
+    <div class="card" style="padding: 20px;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+            <span class="badge badge-income"><i class="fa-solid fa-circle"></i> Income</span>
+            <span class="badge badge-expense"><i class="fa-solid fa-circle"></i> Expense</span>
+            <span class="badge badge-gold"><i class="fa-solid fa-circle"></i> Due Recurring Payment</span>
+            <span class="badge" style="background: var(--navy-dark); color: var(--gold-300);"><i class="fa-solid fa-circle"></i> Daily Spend Total</span>
+        </div>
+        <div id="financialCalendar"></div>
+    </div>
+
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom: 14px;">
+            <i class="fa-solid fa-clock" style="color: var(--gold-amber);"></i>
+            Upcoming Due Dates
+        </h3>
+        {% if upcoming_due %}
+            {% for r in upcoming_due %}
+            <div style="padding: 10px 0; border-bottom: 1px solid var(--border-subtle);">
+                <div style="display: flex; justify-content: space-between; font-weight: 600;">
+                    <span>{{ r.title }}</span>
+                    <span class="{% if r.type == 'income' %}amount-income{% else %}amount-expense{% endif %}" style="font-size: 13.5px;">
+                        {{ currency }}{{ "%.2f"|format(r.amount) }}
+                    </span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                    Due: <strong>{{ r.next_due_date }}</strong> &middot; {{ r.frequency|capitalize }}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="font-size: 13px; color: var(--text-muted);">No active recurring payments scheduled.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Calendar Event Detail Modal -->
+<div class="modal-overlay" id="calendarDetailModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3 id="calModalTitle">Event Details</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <div class="modal-body" id="calModalBody"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary btn-modal-cancel">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const el = document.getElementById('financialCalendar');
+    if (!el || typeof FullCalendar === 'undefined') return;
+
+    const calendar = new FullCalendar.Calendar(el, {
+        initialView: 'dayGridMonth',
+        height: 'auto',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,listMonth'
+        },
+        events: '/api/calendar/events',
+        eventClick: function(info) {
+            const p = info.event.extendedProps || {};
+            const cur = window.USER_CURRENCY || '₹';
+            document.getElementById('calModalTitle').textContent = info.event.title;
+            let html = `<p><strong>Date:</strong> ${info.event.startStr}</p>`;
+            if (p.kind === 'daily_summary') {
+                html += `<p style="margin-top:8px;"><strong>Daily Income:</strong> ${cur}${Number(p.income).toFixed(2)}</p>`;
+                html += `<p><strong>Daily Expense:</strong> ${cur}${Number(p.expense).toFixed(2)}</p>`;
+                html += `<p><strong>Transactions:</strong> ${p.count}</p>`;
+            } else {
+                html += `<p style="margin-top:8px;"><strong>Category:</strong> ${p.category || '-'}</p>`;
+                html += `<p><strong>Account:</strong> ${p.account || 'Default'}</p>`;
+                html += `<p><strong>Amount:</strong> ${cur}${Number(p.amount || 0).toFixed(2)}</p>`;
+                if (p.frequency) html += `<p><strong>Frequency:</strong> ${p.frequency}</p>`;
+                if (p.description) html += `<p><strong>Note:</strong> ${p.description}</p>`;
+            }
+            document.getElementById('calModalBody').innerHTML = html;
+            openModal('calendarDetailModal');
+        }
+    });
+    calendar.render();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends 'layout.html' %}
+
+{% block title %}Expense Prediction & Insights{% endblock %}
+{% block page_title %}Expense Prediction & Smart Insights{% endblock %}
+{% block page_subtitle %}Analyze historical trends, forecast {{ pred.next_month_label }} spending, and detect unusual expense spikes{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/hero_tracker.jpg') }}" alt="Predictive Analytics Forecast">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-wand-magic-sparkles" style="color: var(--gold-amber);"></i> How Predictive Forecasting &amp; Spike Detection Work</h3>
+        <p>Your forecast applies weighted moving averages to recent monthly history—giving higher weight to recent spending—while flagging single expenses significantly above your category average.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-chart-area"></i> Weighted Trend Projection</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-fire"></i> Daily Burn Rate Calculation</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-triangle-exclamation"></i> Outlier Spike Alerts</span>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">Predicted {{ pred.next_month_label }} Expense</span>
+            <div class="stat-icon warning"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(pred.predicted_next_expense) }}</div>
+        <div class="stat-sub">Weighted historical spending model</div>
+    </div>
+
+    <div class="card card-stat success">
+        <div class="stat-header">
+            <span class="stat-label">Expected Next Month Net</span>
+            <div class="stat-icon success"><i class="fa-solid fa-coins"></i></div>
+        </div>
+        <div class="stat-value" style="color: {% if pred.predicted_next_month_net >= 0 %}var(--emerald){% else %}var(--ruby){% endif %};">
+            {{ currency }}{{ "%.2f"|format(pred.predicted_next_month_net) }}
+        </div>
+        <div class="stat-sub">Est. income: {{ currency }}{{ "%.2f"|format(pred.predicted_next_income) }}</div>
+    </div>
+
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Projected Month-End Balance</span>
+            <div class="stat-icon primary"><i class="fa-solid fa-wallet"></i></div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(pred.predicted_month_end_balance) }}</div>
+        <div class="stat-sub">Current burn: <strong>{{ currency }}{{ "%.2f"|format(pred.daily_burn_rate) }}/day</strong></div>
+    </div>
+
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">Unusual Spikes Flagged</span>
+            <div class="stat-icon danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+        <div class="stat-value">{{ pred.unusual_expenses|length }}</div>
+        <div class="stat-sub">Transactions significantly above category mean</div>
+    </div>
+</div>
+
+<div class="chart-card" style="margin-bottom: 24px;">
+    <div class="card-header-flex">
+        <h3 class="card-title">
+            <i class="fa-solid fa-chart-line" style="color: var(--gold-amber);"></i>
+            Historical Monthly Expenses & Next-Month Forecast
+        </h3>
+        <span class="badge badge-gold">Predictive Trend</span>
+    </div>
+    <div class="chart-container">
+        <canvas id="expensePredictionChart"></canvas>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 24px; margin-bottom: 24px;">
+    <div class="table-card" style="margin-bottom: 0;">
+        <div class="table-header-bar">
+            <div>
+                <h3 class="card-title">
+                    <i class="fa-solid fa-layer-group" style="color: var(--gold-amber);"></i>
+                    Category Forecast & High-Spend Watch
+                </h3>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Estimated spend next month by category</p>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th style="text-align: right;">This Month</th>
+                        <th style="text-align: right;">3-Mo Avg</th>
+                        <th style="text-align: right;">Predicted Next</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if pred.category_predictions %}
+                        {% for c in pred.category_predictions %}
+                        <tr>
+                            <td><span class="badge badge-category">{{ c.category }}</span></td>
+                            <td style="text-align: right;">{{ currency }}{{ "%.2f"|format(c.current_month) }}</td>
+                            <td style="text-align: right; color: var(--text-muted);">{{ currency }}{{ "%.2f"|format(c.avg_monthly) }}</td>
+                            <td style="text-align: right; font-weight: 700; color: var(--text-headline);">{{ currency }}{{ "%.2f"|format(c.predicted_next) }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; padding: 30px; color: var(--text-muted);">Add expense data to generate category forecasts.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom: 14px;">
+            <i class="fa-solid fa-shield-halved" style="color: var(--ruby);"></i>
+            Unusual Expense Detection & Financial Insights
+        </h3>
+
+        {% for ins in pred.insights %}
+        <div style="padding: 11px 14px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid {% if ins.severity == 'danger' %}var(--ruby){% elif ins.severity == 'warning' %}var(--amber){% elif ins.severity == 'success' %}var(--emerald){% else %}var(--sapphire){% endif %}; background: var(--bg-subtle);">
+            <div style="font-weight: 700; font-size: 13px;">{{ ins.title }}</div>
+            <div style="font-size: 12.5px; color: var(--text-body); margin-top: 2px;">{{ ins.message }}</div>
+        </div>
+        {% endfor %}
+
+        {% if pred.unusual_expenses %}
+        <p style="font-size: 12px; text-transform: uppercase; font-weight: 700; color: var(--text-muted); margin: 16px 0 8px;">Flagged Transactions</p>
+        {% for u in pred.unusual_expenses %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border-subtle);">
+            <div>
+                <div style="font-weight: 600;">{{ u.title }} <span class="badge badge-category">{{ u.category }}</span></div>
+                <div style="font-size: 12px; color: var(--text-muted);">{{ u.date }} &middot; {{ u.ratio }}x category avg ({{ currency }}{{ "%.0f"|format(u.category_avg) }})</div>
+            </div>
+            <span class="amount-expense">{{ currency }}{{ "%.2f"|format(u.amount) }}</span>
+        </div>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    initExpensePredictionChart('expensePredictionChart');
+});
+</script>
+{% endblock %}

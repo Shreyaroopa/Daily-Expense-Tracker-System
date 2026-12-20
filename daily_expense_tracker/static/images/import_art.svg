@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <defs>
+    <linearGradient id="bgImp" x1="0" y1="0" x2="320" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#082f49"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" rx="18" fill="url(#bgImp)"/>
+  <rect x="44" y="34" width="118" height="132" rx="14" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.18)"/>
+  <rect x="60" y="54" width="86" height="10" rx="4" fill="#38bdf8"/>
+  <rect x="60" y="76" width="54" height="7" rx="3.5" fill="#cbd5e1"/>
+  <rect x="60" y="94" width="74" height="7" rx="3.5" fill="#94a3b8"/>
+  <rect x="60" y="112" width="66" height="7" rx="3.5" fill="#94a3b8"/>
+  <rect x="60" y="130" width="82" height="7" rx="3.5" fill="#34d399"/>
+  <path d="M174 100 L204 100 M194 90 L206 100 L194 110" stroke="#facc15" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="218" y="48" width="64" height="104" rx="14" fill="rgba(16,185,129,0.16)" stroke="#34d399" stroke-width="2"/>
+  <circle cx="250" cy="94" r="16" fill="#10b981"/>
+  <path d="M243 94 L248 99 L258 88" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="232" y="124" width="36" height="6" rx="3" fill="#e2e8f0"/>
+</svg>

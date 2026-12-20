@@ -1,0 +1,63 @@
+{% extends 'layout.html' %}
+
+{% block title %}Activity Log{% endblock %}
+{% block page_title %}Activity Log{% endblock %}
+{% block page_subtitle %}A history of what you added, edited and deleted (latest 200 actions){% endblock %}
+
+{% block topbar_actions %}
+{% if items %}
+<form method="POST" action="{{ url_for('clear_activity') }}" style="margin: 0;" onsubmit="return confirm('Clear your entire activity history?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary btn-sm"><i class="fa-solid fa-trash"></i> Clear history</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/hero_tracker.jpg') }}" alt="Account Audit Trail">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-clock-rotate-left" style="color: var(--gold-amber);"></i> Account Audit Trail &amp; Change Log</h3>
+        <p>Review your latest 200 recorded actions—including added transactions, wallet transfers, budget edits, goal top-ups, and profile updates—for complete financial transparency.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-shield-check"></i> Timestamped Records</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-list"></i> Latest 200 Events</span>
+        </div>
+    </div>
+</div>
+
+{% if items %}
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>When</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in items %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ a.created_at }}</td>
+                    <td><span class="badge badge-gold">{{ a.action }}</span></td>
+                    <td>{{ a.details or '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fa-solid fa-clock-rotate-left empty-state-icon"></i>
+        <h3>No activity yet</h3>
+        <p>When you add, edit or delete records, budgets, goals and more, they will be listed here.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

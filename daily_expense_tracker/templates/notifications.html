@@ -1,0 +1,63 @@
+{% extends 'layout.html' %}
+
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}Budget alerts and messages from your account{% endblock %}
+
+{% block topbar_actions %}
+{% if items %}
+<form method="POST" action="{{ url_for('notifications_read_all') }}" style="margin: 0;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary btn-sm"><i class="fa-solid fa-check-double"></i> Mark all read</button>
+</form>
+<form method="POST" action="{{ url_for('clear_notifications') }}" style="margin: 0;" onsubmit="return confirm('Delete all notifications?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary btn-sm"><i class="fa-solid fa-trash"></i> Clear all</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/wallets_showcase.jpg') }}" alt="Live Financial Alerts">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-bell" style="color: var(--gold-amber);"></i> Smart Alerts &amp; Budget Threshold Notices</h3>
+        <p>Stay informed whenever money is received, spent, transferred between wallets, auto-posted by a recurring rule, or crosses 80% / 100% of a monthly category budget.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-circle-arrow-down" style="color: var(--emerald);"></i> Inflow &amp; Transfer Alerts</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-triangle-exclamation" style="color: var(--amber);"></i> Budget Warnings</span>
+        </div>
+    </div>
+</div>
+
+{% if items %}
+<div class="card">
+    {% for n in items %}
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border-subtle); {% if not n.is_read %}font-weight: 600;{% endif %}">
+        <div style="display: flex; gap: 12px; align-items: flex-start;">
+            <i class="fa-solid {% if n.level == 'danger' %}fa-circle-exclamation{% elif n.level == 'warning' %}fa-triangle-exclamation{% elif n.level == 'success' %}fa-circle-check{% else %}fa-circle-info{% endif %}"
+               style="margin-top: 3px; color: {% if n.level == 'danger' %}#dc2626{% elif n.level == 'warning' %}#d97706{% elif n.level == 'success' %}#059669{% else %}#2563eb{% endif %};"></i>
+            <div>
+                <div>{{ n.message }}{% if not n.is_read %} <span class="badge">New</span>{% endif %}</div>
+                <div style="font-size: 12px; font-weight: 400; color: var(--text-muted); margin-top: 2px;">{{ n.created_at }}</div>
+            </div>
+        </div>
+        <form method="POST" action="{{ url_for('delete_notification', id=n.id) }}" style="margin: 0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary btn-sm" title="Delete"><i class="fa-solid fa-xmark"></i></button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fa-solid fa-bell empty-state-icon"></i>
+        <h3>No notifications yet</h3>
+        <p>When an expense uses most of a category budget, or goes over it, an alert will appear here.</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

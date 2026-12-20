@@ -1,0 +1,404 @@
+{% extends 'layout.html' %}
+{% from '_bank_macros.html' import bank_logo %}
+
+{% block title %}Accounts & Wallets{% endblock %}
+{% block page_title %}Multiple Wallet & Account Management{% endblock %}
+{% block page_subtitle %}Manage Cash, Bank Accounts, UPI, and Digital Wallets with accurate live balances and internal transfers{% endblock %}
+
+{% block topbar_actions %}
+<div style="display: flex; gap: 10px;">
+    <button class="btn btn-secondary btn-sm" onclick="openModal('transferModal')">
+        <i class="fa-solid fa-right-left" style="color: var(--gold-amber);"></i> Transfer Funds
+    </button>
+    <button class="btn btn-gold btn-sm" onclick="openModal('addAccountModal')">
+        <i class="fa-solid fa-plus"></i> Add Account
+    </button>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="luxury-banner">
+    <div style="display: flex; align-items: center; gap: 22px; flex: 1; min-width: 0;">
+        <div class="dash-banner-art">
+            <img src="{{ url_for('static', filename='images/wallets_showcase.jpg') }}" alt="Multi-Bank and UPI Wallets">
+        </div>
+        <div class="banner-content">
+            <h3>Combined Liquidity: {{ currency }}{{ "%.2f"|format(total_liquidity) }}</h3>
+            <p>Active across <strong>{{ accounts|length }}</strong> account(s). Internal transfers update individual balances accurately without counting as income or expense.</p>
+        </div>
+    </div>
+    <div class="banner-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openModal('transferModal')">
+            <i class="fa-solid fa-right-left"></i> New Transfer
+        </button>
+        <button class="btn btn-gold btn-sm" onclick="openModal('addAccountModal')">
+            <i class="fa-solid fa-plus"></i> New Account
+        </button>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+        <div>
+            <h3 class="card-title"><i class="fa-solid fa-landmark" style="color: var(--gold-amber);"></i> Quick-Add by Bank or UPI Logo</h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Click any bank or wallet logo below to add a linked account</p>
+        </div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+        {% for b in bank_providers %}
+        <button type="button" class="quick-bank-chip"
+                data-code="{{ b.code }}" data-name="{{ b.name }}" data-kind="{{ b.kind }}"
+                style="display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px 7px 8px; border-radius: 12px; border: 1.5px solid var(--border-card); background: var(--bg-card); cursor: pointer; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--text-headline); transition: all 0.15s ease;">
+            <span class="bank-pill-dot" style="height: 26px; font-size: 9.5px; background: linear-gradient(135deg, {{ b.color }} 0%, {{ b.accent }} 135%);">{{ b.short }}</span>
+            <span>{{ b.name }}</span>
+        </button>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="cards-grid-2" style="margin-bottom: 26px;">
+    {% for acc in accounts %}
+    <div class="budget-card" style="border-top: 4px solid {% if acc.balance >= 0 %}var(--gold-primary){% else %}var(--ruby){% endif %};">
+        <div class="budget-card-top">
+            <div class="bank-card-header">
+                {{ bank_logo(acc.bank_code, acc.name, acc.institution, acc.account_type, 'md') }}
+                <div class="budget-info">
+                    <h4 style="margin-bottom: 2px;">{{ acc.name }}</h4>
+                    <p>
+                        <strong>{{ acc.institution or acc.brand.name }}</strong> &middot; {{ acc.account_type }}
+                        {% if acc.account_last4 %}
+                            <span class="acct-digits">&bull;&bull;&bull;&bull; {{ acc.account_last4 }}</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <span class="badge badge-gold">{{ acc.tx_count }} tx</span>
+        </div>
+
+        <div style="margin: 10px 0 14px;">
+            <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Current Balance</div>
+            <div style="font-family: 'Outfit', sans-serif; font-size: 26px; font-weight: 800; color: {% if acc.balance >= 0 %}var(--text-headline){% else %}var(--ruby){% endif %};">
+                {{ currency }}{{ "%.2f"|format(acc.balance) }}
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 12px; padding: 10px 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);">
+            <div>
+                <span style="color: var(--text-muted);">Opening</span><br>
+                <strong>{{ currency }}{{ "%.2f"|format(acc.initial_balance) }}</strong>
+            </div>
+            <div>
+                <span style="color: var(--emerald);">Inflow</span><br>
+                <strong>+{{ currency }}{{ "%.2f"|format(acc.total_income + acc.transfers_in) }}</strong>
+            </div>
+            <div>
+                <span style="color: var(--ruby);">Outflow</span><br>
+                <strong>-{{ currency }}{{ "%.2f"|format(acc.total_expense + acc.transfers_out) }}</strong>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
+            <a href="{{ url_for('transactions', account_id=acc.id) }}" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-filter"></i> View Transactions
+            </a>
+            <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn-icon btn-trigger-edit" title="Edit Account"
+                        data-modal="editAccountModal"
+                        data-action="{{ url_for('edit_account', id=acc.id) }}"
+                        data-field-name="{{ acc.name }}"
+                        data-field-account_type="{{ acc.account_type }}"
+                        data-field-bank_code="{{ acc.bank_code }}"
+                        data-field-account_last4="{{ acc.account_last4 }}"
+                        data-field-initial_balance="{{ acc.initial_balance }}"
+                        data-field-institution="{{ acc.institution }}">
+                    <i class="fa-regular fa-pen-to-square"></i>
+                </button>
+                <button type="button" class="btn-icon delete btn-trigger-delete" title="Delete Account"
+                        data-action="{{ url_for('delete_account', id=acc.id) }}"
+                        data-title="{{ acc.name }}">
+                    <i class="fa-regular fa-trash-can"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="table-card">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-right-left" style="color: var(--gold-amber);"></i>
+                Account Transfer History
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Internal transfers move funds between wallets without distorting income or spending reports</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="openModal('transferModal')">
+            <i class="fa-solid fa-plus"></i> Transfer Funds
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>From Account</th>
+                    <th>To Account</th>
+                    <th>Note</th>
+                    <th style="text-align: right;">Amount</th>
+                    <th style="text-align: center;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if transfers %}
+                    {% for tr in transfers %}
+                    <tr>
+                        <td style="white-space: nowrap;">{{ tr.date }}</td>
+                        <td><span class="badge badge-expense">{{ tr.from_name }}</span></td>
+                        <td><span class="badge badge-income">{{ tr.to_name }}</span></td>
+                        <td>{{ tr.note or '-' }}</td>
+                        <td style="text-align: right; font-weight: 700;">{{ currency }}{{ "%.2f"|format(tr.amount) }}</td>
+                        <td style="text-align: center;">
+                            <button type="button" class="btn-icon delete btn-trigger-delete" title="Delete Transfer"
+                                    data-action="{{ url_for('delete_transfer', id=tr.id) }}"
+                                    data-title="transfer of {{ currency }}{{ '%.2f'|format(tr.amount) }}">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 32px; color: var(--text-muted);">
+                            No account transfers recorded yet.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Account Modal -->
+<div class="modal-overlay" id="addAccountModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-building-columns" style="color: var(--gold-amber);"></i> Add New Account / Wallet</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_account') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label class="form-label">Choose Bank / Wallet Logo</label>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; max-height: 170px; overflow-y: auto; padding: 4px;">
+                        {% for b in bank_providers %}
+                        <button type="button" class="bank-picker-tile"
+                                data-code="{{ b.code }}" data-name="{{ b.name }}" data-kind="{{ b.kind }}"
+                                style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--border-card); background: var(--bg-card); cursor: pointer; text-align: left; font-size: 11.5px; font-weight: 700; color: var(--text-headline);">
+                            <span class="bank-pill-dot" style="height: 24px; font-size: 8.5px; background: linear-gradient(135deg, {{ b.color }} 0%, {{ b.accent }} 135%);">{{ b.short }}</span>
+                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ b.short }}</span>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Bank / Wallet Provider</label>
+                        <select name="bank_code" id="addBankCode" class="form-select">
+                            {% for b in bank_providers %}
+                                <option value="{{ b.code }}" data-kind="{{ b.kind }}" data-name="{{ b.name }}">{{ b.name }} ({{ b.kind }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account Type</label>
+                        <select name="account_type" id="addAccountType" class="form-select" required>
+                            {% for t in account_types %}
+                                <option value="{{ t }}">{{ t }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Account Nickname</label>
+                        <input type="text" name="name" id="addAccountNickname" class="form-control" placeholder="e.g. HDFC Salary, SBI Savings" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last 4 Digits (Optional)</label>
+                        <input type="text" name="account_last4" maxlength="4" pattern="[0-9]{0,4}" class="form-control" placeholder="e.g. 4821">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Bank / Branch Name (Optional)</label>
+                        <input type="text" name="institution" id="addAccountInstitution" class="form-control" placeholder="Auto-filled from provider if blank">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Opening Balance ({{ currency }})</label>
+                        <input type="number" name="initial_balance" step="0.01" min="0" value="0.00" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold"><i class="fa-solid fa-check"></i> Save Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Account Modal -->
+<div class="modal-overlay" id="editAccountModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-pen-to-square" style="color: var(--gold-amber);"></i> Edit Account</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Bank / Wallet Provider</label>
+                        <select name="bank_code" class="form-select">
+                            {% for b in bank_providers %}
+                                <option value="{{ b.code }}">{{ b.name }} ({{ b.kind }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account Type</label>
+                        <select name="account_type" class="form-select" required>
+                            {% for t in account_types %}
+                                <option value="{{ t }}">{{ t }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Account Nickname</label>
+                        <input type="text" name="name" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last 4 Digits</label>
+                        <input type="text" name="account_last4" maxlength="4" pattern="[0-9]{0,4}" class="form-control" placeholder="e.g. 4821">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Bank / Institution Name</label>
+                        <input type="text" name="institution" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Opening Balance ({{ currency }})</label>
+                        <input type="number" name="initial_balance" step="0.01" min="0" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Update Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transfer Modal -->
+<div class="modal-overlay" id="transferModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-right-left" style="color: var(--gold-amber);"></i> Transfer Between Accounts</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('transfer_between_accounts') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">From Account</label>
+                        <select name="from_account_id" class="form-select" required>
+                            {% for acc in accounts %}
+                                <option value="{{ acc.id }}">{{ acc.name }} ({{ currency }}{{ "%.2f"|format(acc.balance) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">To Account</label>
+                        <select name="to_account_id" class="form-select" required>
+                            {% for acc in accounts %}
+                                <option value="{{ acc.id }}" {% if loop.index == 2 %}selected{% endif %}>{{ acc.name }} ({{ currency }}{{ "%.2f"|format(acc.balance) }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Amount ({{ currency }})</label>
+                        <input type="number" name="amount" step="0.01" min="0.01" class="form-control" placeholder="0.00" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Transfer Date</label>
+                        <input type="date" name="date" value="{{ today }}" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Note (Optional)</label>
+                    <input type="text" name="note" class="form-control" placeholder="e.g. ATM withdrawal, UPI top-up">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold"><i class="fa-solid fa-check"></i> Execute Transfer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const codeSel = document.getElementById('addBankCode');
+    const typeSel = document.getElementById('addAccountType');
+    const instInput = document.getElementById('addAccountInstitution');
+    const nickInput = document.getElementById('addAccountNickname');
+
+    function selectBankProvider(code, name, kind) {
+        if (codeSel) codeSel.value = code;
+        if (typeSel && kind) typeSel.value = kind;
+        if (instInput && name) instInput.value = name;
+        if (nickInput && !nickInput.value.trim() && name) nickInput.value = name;
+        document.querySelectorAll('.bank-picker-tile').forEach(btn => {
+            const active = btn.getAttribute('data-code') === code;
+            btn.style.borderColor = active ? 'var(--gold-primary)' : 'var(--border-card)';
+            btn.style.background = active ? 'var(--accent-soft-bg)' : 'var(--bg-card)';
+        });
+    }
+
+    document.querySelectorAll('.bank-picker-tile').forEach(btn => {
+        btn.addEventListener('click', function() {
+            selectBankProvider(this.dataset.code, this.dataset.name, this.dataset.kind);
+        });
+    });
+
+    document.querySelectorAll('.quick-bank-chip').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (nickInput) nickInput.value = '';
+            selectBankProvider(this.dataset.code, this.dataset.name, this.dataset.kind);
+            openModal('addAccountModal');
+        });
+    });
+
+    if (codeSel) {
+        codeSel.addEventListener('change', function() {
+            const opt = this.options[this.selectedIndex];
+            if (opt) selectBankProvider(opt.value, opt.dataset.name, opt.dataset.kind);
+        });
+    }
+});
+</script>
+{% endblock %}

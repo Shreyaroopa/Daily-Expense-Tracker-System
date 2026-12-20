@@ -1,0 +1,161 @@
+{% extends 'layout.html' %}
+
+{% block title %}Recurring Payments{% endblock %}
+{% block page_title %}Recurring Payments{% endblock %}
+{% block page_subtitle %}Rent, subscriptions and salary are added to your records automatically on their due date{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/recurring_art.svg') }}" alt="Automated Recurring Payments">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-rotate" style="color: var(--gold-amber);"></i> Automated Schedules &amp; Subscription Hygiene</h3>
+        <p>Register monthly rent, SIPs, EMIs, OTT subscriptions, or fixed salary payouts once. When their due date arrives, transactions are recorded automatically and highlighted on your Financial Calendar.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-calendar-check"></i> Syncs with Financial Calendar</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-bell"></i> Live Notification on Auto-Post</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-pause"></i> Pause / Resume Anytime</span>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+    <h3 class="card-title" style="margin-bottom: 14px;">
+        <i class="fa-solid fa-plus" style="color: var(--gold-amber);"></i> Add Recurring Payment
+    </h3>
+    <form method="POST" action="{{ url_for('add_recurring') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px;">
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">Type</label>
+                <select name="type" id="recType" class="form-select" required>
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">Title</label>
+                <input type="text" name="title" class="form-control" placeholder="e.g. House rent" required>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">Amount ({{ currency }})</label>
+                <input type="number" name="amount" class="form-control" min="0.01" step="0.01" required>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">Category</label>
+                <select name="category" id="recCategory" class="form-select" required></select>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">Repeats</label>
+                <select name="frequency" class="form-select" required>
+                    <option value="monthly">Monthly</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="daily">Daily</option>
+                    <option value="yearly">Yearly</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">First / Next Due Date</label>
+                <input type="date" name="start_date" class="form-control" value="{{ today }}" required>
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label class="form-label">Account / Wallet</label>
+                <select name="account_id" class="form-select" required>
+                    {% for acc in user_accounts %}
+                        <option value="{{ acc.id }}">{{ acc.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="form-group" style="margin: 14px 0 0 0;">
+            <label class="form-label">Note (optional)</label>
+            <input type="text" name="description" class="form-control" maxlength="120">
+        </div>
+        <button type="submit" class="btn btn-gold" style="margin-top: 16px;">
+            <i class="fa-solid fa-plus"></i> Save Recurring Payment
+        </button>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">
+            If the due date is in the past, every missed occurrence up to today is added once.
+        </p>
+    </form>
+</div>
+
+{% if items %}
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Repeats</th>
+                    <th>Next Due</th>
+                    <th style="text-align: right;">Amount</th>
+                    <th>Status</th>
+                    <th style="text-align: right;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in items %}
+                <tr>
+                    <td style="font-weight: 600;">{{ r.title }}</td>
+                    <td><span class="badge badge-{{ r.type }}">{{ r.type|capitalize }}</span></td>
+                    <td><span class="badge badge-category">{{ r.category }}</span></td>
+                    <td>{{ r.frequency|capitalize }}</td>
+                    <td>{{ r.next_due_date }}</td>
+                    <td style="text-align: right; font-weight: 700;">{{ currency }}{{ "%.2f"|format(r.amount) }}</td>
+                    <td>{% if r.is_active %}<span class="badge badge-income">Active</span>{% else %}<span class="badge">Paused</span>{% endif %}</td>
+                    <td style="text-align: right;">
+                        <div style="display: inline-flex; gap: 6px;">
+                            <form method="POST" action="{{ url_for('toggle_recurring', id=r.id) }}" style="margin: 0;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-secondary btn-sm" title="{{ 'Pause' if r.is_active else 'Resume' }}">
+                                    <i class="fa-solid {{ 'fa-pause' if r.is_active else 'fa-play' }}"></i>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('delete_recurring', id=r.id) }}" style="margin: 0;" onsubmit="return confirm('Remove recurring payment {{ r.title }}?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-secondary btn-sm" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <i class="fa-solid fa-rotate empty-state-icon"></i>
+        <h3>No recurring payments yet</h3>
+        <p>Add rent, subscriptions or salary above and they will be recorded for you on every due date.</p>
+    </div>
+</div>
+{% endif %}
+
+<script>
+    (function () {
+        var cats = {
+            expense: {{ expense_categories|tojson }},
+            income: {{ income_categories|tojson }}
+        };
+        var typeSel = document.getElementById('recType');
+        var catSel = document.getElementById('recCategory');
+        function fill() {
+            catSel.innerHTML = '';
+            cats[typeSel.value].forEach(function (c) {
+                var o = document.createElement('option');
+                o.value = c;
+                o.textContent = c;
+                catSel.appendChild(o);
+            });
+        }
+        typeSel.addEventListener('change', fill);
+        fill();
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,286 @@
+﻿{% extends 'layout.html' %}
+{% from '_bank_macros.html' import bank_logo %}
+
+{% block title %}Expense Management{% endblock %}
+{% block page_title %}Expense Portfolio Management{% endblock %}
+{% block page_subtitle %}Track, categorize, and control your daily expenditures in {{ currency }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('export_transactions_csv', type='expense') }}" class="btn btn-secondary btn-sm" title="Download CSV">
+    <i class="fa-solid fa-file-csv" style="color: var(--gold-amber);"></i> CSV
+</a>
+<a href="{{ url_for('export_transactions_pdf', type='expense') }}" class="btn btn-secondary btn-sm" title="Download PDF">
+    <i class="fa-solid fa-file-pdf" style="color: var(--gold-amber);"></i> PDF
+</a>
+<button class="btn btn-gold btn-sm" onclick="openModal('addExpenseModal')">
+    <i class="fa-solid fa-plus"></i> Record New Expense
+</button>
+{% endblock %}
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/expense_art.svg') }}" alt="Expense Control Illustration">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-shield-halved" style="color: var(--ruby);"></i> Smart Expense Tracking &amp; Budget Guardrails</h3>
+        <p>Categorize every debit cleanly so monthly charts, anomaly spike alerts, and category budgets update in real time. Expenses automatically deduct from the chosen wallet balance.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-bell"></i> Auto Budget Warnings at 80% &amp; 100%</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-wand-magic-sparkles"></i> Feeds AI Prediction Engine</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-tags"></i> Supports Custom Categories</span>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">Total Outflow</span>
+            <div class="stat-icon danger">
+                <i class="fa-solid fa-arrow-trend-down"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_expense) }}</div>
+        <div class="stat-sub">All-time lifetime spending</div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">This Month</span>
+            <div class="stat-icon warning">
+                <i class="fa-solid fa-calendar-days"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(month_expense) }}</div>
+        <div class="stat-sub">Current monthly consumption</div>
+    </div>
+
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Top Expense Category</span>
+            <div class="stat-icon primary">
+                <i class="fa-solid fa-cart-shopping"></i>
+            </div>
+        </div>
+        <div class="stat-value" style="font-size: 20px;">{{ top_category }}</div>
+        <div class="stat-sub">Major spending destination</div>
+    </div>
+
+    <div class="card card-stat info">
+        <div class="stat-header">
+            <span class="stat-label">Receipts Logged</span>
+            <div class="stat-icon info">
+                <i class="fa-solid fa-receipt"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ expense_count }}</div>
+        <div class="stat-sub">Avg: <strong>{{ currency }}{{ "%.2f"|format(avg_expense) }}</strong> / expense</div>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-header-bar">
+        <div>
+            <h3 class="card-title">
+                <i class="fa-solid fa-file-invoice-dollar" style="color: var(--gold-amber);"></i>
+                Outflow History Records
+            </h3>
+            <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Comprehensive ledger of recorded debit transactions</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="openModal('addExpenseModal')">
+            <i class="fa-solid fa-plus"></i> New Expense
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Expense Title</th>
+                    <th>Account</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th style="text-align: right;">Amount</th>
+                    <th style="text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if expenses %}
+                    {% for item in expenses %}
+                    <tr>
+                        <td style="white-space: nowrap; font-weight: 500;">
+                            <i class="fa-regular fa-calendar-xmark" style="color: var(--text-muted); margin-right: 6px;"></i>
+                            {{ item.date }}
+                        </td>
+                        <td style="font-weight: 600; color: var(--text-headline);">
+                            {{ item.title }}
+                        </td>
+                        <td>
+                            {{ bank_logo(item.bank_code or '', item.account_name or 'Default', '', '', 'sm') }}
+                        </td>
+                        <td>
+                            <span class="badge badge-category">{{ item.category }}</span>
+                        </td>
+                        <td style="color: var(--text-body); max-width: 250px;">
+                            {{ item.description or '-' }}
+                        </td>
+                        <td style="text-align: right;">
+                            <span class="amount-expense">-{{ currency }}{{ "%.2f"|format(item.amount) }}</span>
+                        </td>
+                        <td style="text-align: center; white-space: nowrap;">
+                            <button type="button" class="btn-icon btn-trigger-edit" title="Edit Expense"
+                                    data-modal="editExpenseModal"
+                                    data-action="{{ url_for('edit_expense', id=item.id) }}"
+                                    data-field-title="{{ item.title }}"
+                                    data-field-amount="{{ item.amount }}"
+                                    data-field-category="{{ item.category }}"
+                                    data-field-account_id="{{ item.account_id or '' }}"
+                                    data-field-date="{{ item.date }}"
+                                    data-field-description="{{ item.description or '' }}">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                            </button>
+                            <button type="button" class="btn-icon delete btn-trigger-delete" title="Delete Expense"
+                                    data-action="{{ url_for('delete_expense', id=item.id) }}"
+                                    data-title="{{ item.title }}">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-cart-shopping empty-state-icon"></i>
+                                <h3>No Expense Records Found</h3>
+                                <p>You have not logged any expenses yet. Click below to add an expense.</p>
+                                <button class="btn btn-gold btn-sm" onclick="openModal('addExpenseModal')">
+                                    <i class="fa-solid fa-plus"></i> Add New Expense
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal-overlay" id="addExpenseModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-arrow-trend-down" style="color: var(--ruby);"></i> Add Expense Entry</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_expense') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Expense Title / Merchant</label>
+                    <input type="text" name="title" class="form-control" placeholder="e.g. Supermarket Grocery, Fuel" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Amount ({{ currency }})</label>
+                        <div class="input-group"><span class="input-group-prefix">&#8377;</span><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select" required>
+                            {% for cat in expense_categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Date Spent</label>
+                        <input type="date" name="date" class="form-control" value="{{ today }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account / Wallet</label>
+                        <select name="account_id" class="form-select" required>
+                            {% for acc in user_accounts %}
+                                <option value="{{ acc.id }}">{{ acc.name }} ({{ acc.account_type }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description (Optional)</label>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Item details, invoice number, payment mode"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold">
+                    <i class="fa-solid fa-check"></i> Record Expense
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Expense Modal -->
+<div class="modal-overlay" id="editExpenseModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-pen-to-square" style="color: var(--gold-amber);"></i> Edit Expense Entry</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Expense Title</label>
+                    <input type="text" name="title" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Amount ({{ currency }})</label>
+                        <div class="input-group"><span class="input-group-prefix">&#8377;</span><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Category</label>
+                        <select name="category" class="form-select" required>
+                            {% for cat in expense_categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Date Spent</label>
+                        <input type="date" name="date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Account / Wallet</label>
+                        <select name="account_id" class="form-select" required>
+                            {% for acc in user_accounts %}
+                                <option value="{{ acc.id }}">{{ acc.name }} ({{ acc.account_type }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description (Optional)</label>
+                    <textarea name="description" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i> Update Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+

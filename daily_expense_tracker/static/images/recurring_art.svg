@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none">
+  <defs>
+    <linearGradient id="bgRec" x1="0" y1="0" x2="320" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#091220"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="200" rx="18" fill="url(#bgRec)"/>
+  <circle cx="110" cy="100" r="46" stroke="#a855f7" stroke-width="8" stroke-dasharray="190 95" stroke-linecap="round"/>
+  <polygon points="150,74 164,86 144,92" fill="#facc15"/>
+  <circle cx="110" cy="100" r="22" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.2)"/>
+  <path d="M110 88 L110 101 L120 106" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="180" y="48" width="110" height="30" rx="9" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.16)"/>
+  <circle cx="198" cy="63" r="6" fill="#34d399"/>
+  <rect x="212" y="60" width="60" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="180" y="88" width="110" height="30" rx="9" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.16)"/>
+  <circle cx="198" cy="103" r="6" fill="#facc15"/>
+  <rect x="212" y="100" width="52" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="180" y="128" width="110" height="30" rx="9" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.16)"/>
+  <circle cx="198" cy="143" r="6" fill="#38bdf8"/>
+  <rect x="212" y="140" width="64" height="6" rx="3" fill="#e2e8f0"/>
+</svg>

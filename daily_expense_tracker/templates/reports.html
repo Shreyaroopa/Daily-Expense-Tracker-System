@@ -1,0 +1,234 @@
+{% extends 'layout.html' %}
+
+{% block title %}Reports & Financial Analytics{% endblock %}
+{% block page_title %}Reports & Predictive Analytics{% endblock %}
+{% block page_subtitle %}Cashflow distribution, spending velocity, and savings rate for {{ period_title }}{% endblock %}
+
+{% block topbar_actions %}
+<div style="display: flex; gap: 8px;">
+    <a href="{{ url_for('reports', period='weekly') }}" class="btn {% if period == 'weekly' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        Weekly
+    </a>
+    <a href="{{ url_for('reports', period='monthly') }}" class="btn {% if period == 'monthly' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        Monthly
+    </a>
+    <a href="{{ url_for('reports', period='yearly') }}" class="btn {% if period == 'yearly' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        Yearly
+    </a>
+    <a href="{{ url_for('reports', period='all') }}" class="btn {% if period == 'all' %}btn-gold{% else %}btn-secondary{% endif %} btn-sm">
+        All Time
+    </a>
+    <a href="{{ url_for('export_executive_report_pdf') }}" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-file-pdf" style="color: var(--gold-400);"></i> Executive PDF
+    </a>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/analytics_showcase.jpg') }}" alt="Financial Reports and Charts">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-chart-line" style="color: var(--gold-amber);"></i> Understanding Your Financial Ratios</h3>
+        <p>Compare inflows vs outflows across weekly, monthly, yearly, or all-time horizons. A consistent <strong>Savings Rate above 20%</strong> builds strong long-term liquidity and resilience.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-chart-pie"></i> Category Share Breakdown</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-bolt"></i> Daily Spending Velocity</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-file-pdf"></i> Executive Statement PDF</span>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat success">
+        <div class="stat-header">
+            <span class="stat-label">Inflow for Period</span>
+            <div class="stat-icon success">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_income) }}</div>
+        <div class="stat-sub">Revenue recorded in {{ period_title }}</div>
+    </div>
+
+    <div class="card card-stat danger">
+        <div class="stat-header">
+            <span class="stat-label">Outflow for Period</span>
+            <div class="stat-icon danger">
+                <i class="fa-solid fa-arrow-trend-down"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_expenses) }}</div>
+        <div class="stat-sub">Expenditures in {{ period_title }}</div>
+    </div>
+
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Net Surplus</span>
+            <div class="stat-icon primary">
+                <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+        </div>
+        <div class="stat-value" style="color: {% if net_savings >= 0 %}var(--text-headline){% else %}var(--ruby){% endif %};">
+            {{ currency }}{{ "%.2f"|format(net_savings) }}
+        </div>
+        <div class="stat-sub">Retained operational capital</div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">Savings Rate</span>
+            <div class="stat-icon warning">
+                <i class="fa-solid fa-percent"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ savings_rate }}%</div>
+        <div class="stat-sub">Ratio of retained earnings</div>
+    </div>
+</div>
+
+<div class="charts-grid">
+    <div class="chart-card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-chart-line" style="color: var(--gold-amber);"></i>
+                Daily Spending Timeline ({{ period_title }})
+            </h3>
+            <span class="badge badge-gold">Expenditure Velocity</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="spendingTrendsChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="card-header-flex">
+            <h3 class="card-title">
+                <i class="fa-solid fa-chart-pie" style="color: var(--gold-amber);"></i>
+                Category Outflow Distribution
+            </h3>
+            <span style="font-size: 12px; color: var(--text-muted);">{{ period_title }}</span>
+        </div>
+        <div class="chart-container">
+            <canvas id="expenseCategoryDoughnut"></canvas>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 24px; margin-bottom: 28px;">
+    <div class="table-card" style="margin-bottom: 0;">
+        <div class="table-header-bar">
+            <div>
+                <h3 class="card-title">
+                    <i class="fa-solid fa-arrow-down" style="color: var(--ruby);"></i>
+                    Expense Category Analysis
+                </h3>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Breakdown by cost center</p>
+            </div>
+            <span class="badge badge-expense">{{ cat_breakdown|length }} Categories</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th style="text-align: center;">Transactions</th>
+                        <th style="text-align: right;">Total Spent</th>
+                        <th style="text-align: right;">Share</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if cat_breakdown %}
+                        {% for c in cat_breakdown %}
+                        <tr>
+                            <td style="font-weight: 600; color: var(--text-headline);">
+                                <span class="badge badge-category">{{ c.category }}</span>
+                            </td>
+                            <td style="text-align: center; color: var(--text-muted);">
+                                {{ c.count }}
+                            </td>
+                            <td style="text-align: right; font-weight: 700; color: var(--ruby);">
+                                {{ currency }}{{ "%.2f"|format(c.total) }}
+                            </td>
+                            <td style="text-align: right; font-weight: 600;">
+                                {{ c.percentage }}%
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                                No expense records in this reporting period.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="table-card" style="margin-bottom: 0;">
+        <div class="table-header-bar">
+            <div>
+                <h3 class="card-title">
+                    <i class="fa-solid fa-arrow-up" style="color: var(--emerald);"></i>
+                    Income Stream Analysis
+                </h3>
+                <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Breakdown by revenue channel</p>
+            </div>
+            <span class="badge badge-income">{{ inc_breakdown|length }} Sources</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="custom-table">
+                <thead>
+                    <tr>
+                        <th>Source</th>
+                        <th style="text-align: center;">Transactions</th>
+                        <th style="text-align: right;">Total Inflow</th>
+                        <th style="text-align: right;">Share</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if inc_breakdown %}
+                        {% for i in inc_breakdown %}
+                        <tr>
+                            <td style="font-weight: 600; color: var(--text-headline);">
+                                <span class="badge badge-category">{{ i.category }}</span>
+                            </td>
+                            <td style="text-align: center; color: var(--text-muted);">
+                                {{ i.count }}
+                            </td>
+                            <td style="text-align: right; font-weight: 700; color: var(--emerald);">
+                                +{{ currency }}{{ "%.2f"|format(i.total) }}
+                            </td>
+                            <td style="text-align: right; font-weight: 600;">
+                                {{ i.percentage }}%
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                                No income records in this reporting period.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    initSpendingTrendsChart('spendingTrendsChart', '{{ current_month }}');
+    initExpenseCategoriesChart('expenseCategoryDoughnut', '{{ current_month }}');
+});
+</script>
+{% endblock %}

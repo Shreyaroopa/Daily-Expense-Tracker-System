@@ -1,0 +1,304 @@
+﻿{% extends 'layout.html' %}
+
+{% block title %}Savings Goals & Wealth Building{% endblock %}
+{% block page_title %}Savings Goals & Wealth Milestones{% endblock %}
+{% block page_subtitle %}Set financial targets, allocate capital, and monitor your progress towards long-term objectives in {{ currency }}{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-gold btn-sm" onclick="openModal('addGoalModal')">
+    <i class="fa-solid fa-plus"></i> New Savings Goal
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="page-spotlight-card">
+    <div class="spotlight-media">
+        <img src="{{ url_for('static', filename='images/savings_art.svg') }}" alt="Savings Vault Illustration">
+    </div>
+    <div class="spotlight-body">
+        <h3><i class="fa-solid fa-piggy-bank" style="color: var(--emerald);"></i> Wealth Milestones &amp; Emergency Reserve Guide</h3>
+        <p>Turn long-term ambitions into measurable goals. Financial planners recommend maintaining an emergency cushion covering 3–6 months of core expenses before accelerating discretionary goals.</p>
+        <div class="spotlight-tips">
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-plus"></i> Use Top-Up Funds anytime</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-heart-pulse"></i> Boosts Financial Health Score</span>
+            <span class="spotlight-tip-pill"><i class="fa-solid fa-trophy"></i> Tracks Remaining Gap Live</span>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card card-stat primary">
+        <div class="stat-header">
+            <span class="stat-label">Total Cumulative Target</span>
+            <div class="stat-icon primary">
+                <i class="fa-solid fa-bullseye"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_target) }}</div>
+        <div class="stat-sub">Aggregate financial milestone targets</div>
+    </div>
+
+    <div class="card card-stat success">
+        <div class="stat-header">
+            <span class="stat-label">Total Capital Saved</span>
+            <div class="stat-icon success">
+                <i class="fa-solid fa-piggy-bank"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_saved) }}</div>
+        <div class="stat-sub">Funds securely allocated to goals</div>
+    </div>
+
+    <div class="card card-stat warning">
+        <div class="stat-header">
+            <span class="stat-label">Remaining to Reach</span>
+            <div class="stat-icon warning">
+                <i class="fa-solid fa-hourglass-half"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ currency }}{{ "%.2f"|format(total_remaining) }}</div>
+        <div class="stat-sub">Distance from total target fulfillment</div>
+    </div>
+
+    <div class="card card-stat info">
+        <div class="stat-header">
+            <span class="stat-label">Overall Completion</span>
+            <div class="stat-icon info">
+                <i class="fa-solid fa-trophy"></i>
+            </div>
+        </div>
+        <div class="stat-value">{{ overall_pct }}%</div>
+        <div class="progress-bar-container" style="margin-top: 6px; margin-bottom: 0;">
+            <div class="progress-bar-fill progress-gold" style="width: {{ overall_pct }}%;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="table-header-bar" style="background: none; border: none; padding: 0 0 16px 0;">
+    <div>
+        <h3 class="card-title">
+            <i class="fa-solid fa-flag-checkered" style="color: var(--gold-amber);"></i>
+            Active Financial Targets
+        </h3>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px;">Track savings balance, timeline countdown, and deposits</p>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="openModal('addGoalModal')">
+        <i class="fa-solid fa-circle-plus"></i> Create Goal
+    </button>
+</div>
+
+{% if goals %}
+    <div class="cards-grid-2">
+        {% for g in goals %}
+        <div class="savings-card" style="border-top: 4px solid {% if g.is_completed %}var(--emerald){% else %}var(--gold-primary){% endif %};">
+            <div>
+                <div class="savings-card-top">
+                    <div class="savings-info">
+                        <h4>{{ g.name }}</h4>
+                        {% if g.description %}
+                            <p>{{ g.description }}</p>
+                        {% endif %}
+                    </div>
+                    <div>
+                        {% if g.is_completed %}
+                            <span class="badge" style="background: var(--emerald-surface); color: var(--emerald); border: 1px solid var(--emerald-border);">
+                                <i class="fa-solid fa-circle-check"></i> Goal Achieved!
+                            </span>
+                        {% else %}
+                            <span class="badge badge-gold">
+                                <i class="fa-regular fa-clock"></i> {{ g.days_left }} days left
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="savings-numbers" style="margin-top: 14px;">
+                    <div>
+                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Current Saved:</span><br>
+                        <span style="font-size: 18px; color: var(--emerald); font-weight: 700;">
+                            {{ currency }}{{ "%.2f"|format(g.current_amount) }}
+                        </span>
+                    </div>
+                    <div style="text-align: right;">
+                        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted);">Target Goal:</span><br>
+                        <span style="font-size: 18px; color: var(--text-headline); font-weight: 700;">
+                            {{ currency }}{{ "%.2f"|format(g.target_amount) }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="progress-bar-container">
+                    <div class="progress-bar-fill {% if g.is_completed %}progress-safe{% else %}progress-gold{% endif %}"
+                         style="width: {{ g.percentage }}%;">
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                    <span><strong>{{ g.percentage }}%</strong> fulfilled</span>
+                    <span><strong>{{ currency }}{{ "%.2f"|format(g.remaining) }}</strong> remaining</span>
+                </div>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border-subtle); margin-top: 6px;">
+                <div style="font-size: 12px; color: var(--text-body);">
+                    <i class="fa-regular fa-calendar" style="color: var(--gold-amber);"></i> Target: <strong>{{ g.target_date }}</strong>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-gold btn-sm btn-trigger-add-funds"
+                            data-id="{{ g.id }}"
+                            data-name="{{ g.name }}"
+                            title="Add Funds / Top-up">
+                        <i class="fa-solid fa-plus"></i> Add Funds
+                    </button>
+
+                    <button type="button" class="btn-icon btn-trigger-edit" title="Edit Goal"
+                            data-modal="editGoalModal"
+                            data-action="{{ url_for('edit_savings_goal', id=g.id) }}"
+                            data-field-name="{{ g.name }}"
+                            data-field-target_amount="{{ g.target_amount }}"
+                            data-field-current_amount="{{ g.current_amount }}"
+                            data-field-target_date="{{ g.target_date }}"
+                            data-field-description="{{ g.description }}">
+                        <i class="fa-regular fa-pen-to-square"></i>
+                    </button>
+
+                    <button type="button" class="btn-icon delete btn-trigger-delete" title="Delete Goal"
+                            data-action="{{ url_for('delete_savings_goal', id=g.id) }}"
+                            data-title="{{ g.name }}">
+                        <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card">
+        <div class="empty-state">
+            <i class="fa-solid fa-trophy empty-state-icon"></i>
+            <h3>No Savings Goals Active</h3>
+            <p>Set a target for an emergency fund, vacation, or new tech equipment to build sustainable wealth.</p>
+            <button class="btn btn-gold btn-sm" onclick="openModal('addGoalModal')">
+                <i class="fa-solid fa-plus"></i> Set Your First Goal
+            </button>
+        </div>
+    </div>
+{% endif %}
+
+<!-- Add Goal Modal -->
+<div class="modal-overlay" id="addGoalModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-bullseye" style="color: var(--gold-amber);"></i> Create Savings Goal</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('add_savings_goal') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Goal Title</label>
+                    <input type="text" name="name" class="form-control" placeholder="e.g. Emergency Fund, New Laptop" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Target Amount ({{ currency }})</label>
+                        <input type="number" step="0.01" min="0.01" name="target_amount" class="form-control" placeholder="0.00" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Initial Amount Saved</label>
+                        <input type="number" step="0.01" min="0" name="current_amount" class="form-control" value="0.00">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Target Completion Date</label>
+                    <input type="date" name="target_date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Goal Notes (Optional)</label>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Why is this goal important?"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold">
+                    <i class="fa-solid fa-check"></i> Create Goal
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Goal Modal -->
+<div class="modal-overlay" id="editGoalModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-pen-to-square" style="color: var(--gold-amber);"></i> Edit Savings Goal</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Goal Title</label>
+                    <input type="text" name="name" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Target Amount ({{ currency }})</label>
+                        <input type="number" step="0.01" min="0.01" name="target_amount" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Current Saved Amount</label>
+                        <input type="number" step="0.01" min="0" name="current_amount" class="form-control" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Target Completion Date</label>
+                    <input type="date" name="target_date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description (Optional)</label>
+                    <textarea name="description" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i> Update Goal
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Add Funds Modal -->
+<div class="modal-overlay" id="addFundsModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3><i class="fa-solid fa-coins" style="color: var(--gold-amber);"></i> Deposit Funds to Goal</h3>
+            <button type="button" class="modal-close-btn">&times;</button>
+        </div>
+        <form method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <p style="font-size: 13.5px; margin-bottom: 16px; color: var(--text-body);">
+                    Adding savings deposit to: <strong id="fundsGoalTitle" style="color: var(--text-headline);"></strong>
+                </p>
+                <div class="form-group">
+                    <label class="form-label">Deposit Amount ({{ currency }})</label>
+                    <div class="input-group"><span class="input-group-prefix">&#8377;</span><input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="1000.00" required autofocus></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-modal-cancel">Cancel</button>
+                <button type="submit" class="btn btn-gold">
+                    <i class="fa-solid fa-plus"></i> Confirm Deposit
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
